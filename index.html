@@ -1,0 +1,3416 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ROY RACING" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="/icon-512.png" />
+  <title>ROY RACING — 가족 커스텀 레이싱 게임</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap');
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    input {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Noto Sans KR', sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    .font-display {
+      font-family: 'Black Han Sans', 'Noto Sans KR', sans-serif;
+      letter-spacing: 0.03em;
+    }
+
+    .font-playful {
+      font-family: 'Jua', 'Noto Sans KR', sans-serif;
+    }
+
+    /* Checkered pattern */
+    .bg-checker {
+      background-image:
+        linear-gradient(45deg, #1e293b 25%, transparent 25%),
+        linear-gradient(-45deg, #1e293b 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1e293b 75%),
+        linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+      background-size: 28px 28px;
+      background-position: 0 0, 0 14px, 14px -14px, -14px 0;
+    }
+
+    .checker-ribbon {
+      background-image:
+        linear-gradient(45deg, #111827 25%, #f8fafc 25%, #f8fafc 50%, #111827 50%, #111827 75%, #f8fafc 75%, #f8fafc 100%);
+      background-size: 24px 24px;
+    }
+
+    /* Animations */
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 24px rgba(250, 204, 21, 0.55); }
+      50% { transform: scale(1.04); box-shadow: 0 0 42px rgba(250, 204, 21, 0.9); }
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+
+    @keyframes flagWave {
+      0%, 100% { transform: rotate(-10deg) skewY(2deg); }
+      50% { transform: rotate(10deg) skewY(-2deg); }
+    }
+
+    @keyframes speedStreak {
+      0% { transform: translateX(-120%); opacity: 0; }
+      20% { opacity: 0.8; }
+      80% { opacity: 0.8; }
+      100% { transform: translateX(220%); opacity: 0; }
+    }
+
+    .animate-pulse-glow { animation: pulseGlow 1.8s ease-in-out infinite; }
+    .animate-float { animation: floatSlow 2.6s ease-in-out infinite; }
+    .animate-flag { animation: flagWave 1.1s ease-in-out infinite; transform-origin: bottom left; }
+    .animate-flag-right { animation: flagWave 1.1s ease-in-out infinite reverse; transform-origin: bottom right; }
+
+    .speed-line {
+      position: absolute;
+      height: 3px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.9), rgba(255, 255, 255, 0.95), transparent);
+      animation: speedStreak 1.4s linear infinite;
+    }
+
+    /* 3D Card Carousel */
+    .carousel-stage {
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    .carousel-card {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, filter 0.35s ease;
+      transform-style: preserve-3d;
+      will-change: transform, opacity;
+    }
+
+    .screen {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+      flex-direction: column;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* Custom scrollbar for sticker/tool trays */
+    .slim-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+    .slim-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.3); border-radius: 999px; }
+    .slim-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.5); border-radius: 999px; }
+
+    .tool-btn.active {
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: #ffffff;
+      border-color: #fde047;
+      transform: scale(1.05);
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.45);
+    }
+
+    .color-swatch.active {
+      transform: scale(1.22);
+      box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px #f59e0b;
+    }
+
+    .sticker-btn.active {
+      background: rgba(250, 204, 21, 0.25);
+      border-color: #facc15;
+      transform: scale(1.12);
+    }
+
+    .view-btn.active {
+      background: #3b82f6;
+      color: #ffffff;
+      border-color: #93c5fd;
+    }
+
+    #studio-canvas-wrap canvas,
+    #race-canvas-wrap canvas,
+    #intro-canvas-wrap canvas,
+    #winner-canvas-wrap canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Global Top-Right Sound Control -->
+  <div class="fixed top-3 right-3 z-50 flex items-center gap-2">
+    <button id="btn-mute" type="button"
+      class="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-slate-900/85 hover:bg-slate-800 border-2 border-slate-600 text-sm font-bold text-white shadow-lg backdrop-blur transition active:scale-95">
+      <span id="mute-icon">🔊</span>
+      <span id="mute-label" class="hidden sm:inline">소리 켜짐</span>
+    </button>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast"
+    class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-slate-900/95 border-2 border-amber-400 text-amber-200 font-bold text-sm shadow-2xl opacity-0 pointer-events-none transition-opacity duration-300">
+  </div>
+
+  <!-- ==================== SCREEN 1: INTRO ==================== -->
+  <section id="screen-intro" class="screen active relative overflow-hidden bg-gradient-to-b from-indigo-950 via-slate-900 to-slate-950">
+    <!-- 3D Intro Background Canvas -->
+    <div id="intro-canvas-wrap" class="absolute inset-0 z-0 opacity-85"></div>
+
+    <!-- Speed lines overlay -->
+    <div class="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+      <div class="speed-line" style="top: 18%; width: 220px; animation-delay: 0s;"></div>
+      <div class="speed-line" style="top: 34%; width: 160px; animation-delay: 0.45s;"></div>
+      <div class="speed-line" style="top: 68%; width: 260px; animation-delay: 0.85s;"></div>
+      <div class="speed-line" style="top: 82%; width: 190px; animation-delay: 0.25s;"></div>
+    </div>
+
+    <!-- Checkered top & bottom borders -->
+    <div class="checker-ribbon h-4 w-full relative z-20 opacity-90"></div>
+
+    <div class="relative z-20 flex-1 flex flex-col items-center justify-center px-4 text-center">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/20 border border-amber-400/60 text-amber-300 font-playful text-base sm:text-lg mb-3 shadow-lg backdrop-blur">
+        <span>🏁</span>
+        <span>우리 가족 나만의 드림카 대결!</span>
+        <span>🏎️</span>
+      </div>
+
+      <h1 class="font-display text-6xl sm:text-8xl md:text-9xl tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-amber-400 to-orange-600 drop-shadow-[0_8px_18px_rgba(0,0,0,0.75)] animate-float">
+        ROY RACING
+      </h1>
+
+      <p class="mt-2 sm:mt-3 text-slate-200 text-base sm:text-xl font-bold max-w-xl drop-shadow">
+        멋지게 꾸민 우리 가족 자동차 중, 오늘의 1등은 누구일까?!
+      </p>
+
+      <div class="mt-7 sm:mt-9 flex flex-col sm:flex-row items-center gap-4">
+        <button id="btn-game-start" type="button"
+          class="animate-pulse-glow px-10 sm:px-14 py-4 sm:py-5 rounded-3xl bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 text-slate-950 font-display text-3xl sm:text-4xl tracking-wider border-4 border-yellow-200 shadow-2xl transition active:scale-95">
+          GAME START!
+        </button>
+
+        <button id="btn-intro-sound" type="button"
+          class="px-6 py-3.5 rounded-2xl bg-slate-800/85 hover:bg-slate-700 border-2 border-sky-400/70 text-sky-200 font-bold text-base sm:text-lg shadow-xl backdrop-blur transition active:scale-95 flex items-center gap-2">
+          <span>🔥</span>
+          <span>부릉부릉 엔진 & 음악 듣기</span>
+        </button>
+      </div>
+
+      <div class="mt-6 flex flex-wrap justify-center gap-3 text-xs sm:text-sm text-slate-300/90 font-medium">
+        <span class="px-3 py-1 rounded-full bg-slate-900/70 border border-slate-700">🎨 10종 자동차 커스텀</span>
+        <span class="px-3 py-1 rounded-full bg-slate-900/70 border border-slate-700">🌉 고가도로 & 터널 랜덤 트랙</span>
+        <span class="px-3 py-1 rounded-full bg-slate-900/70 border border-slate-700">🎲 100% 랜덤 30초 레이스</span>
+      </div>
+    </div>
+
+    <div class="checker-ribbon h-4 w-full relative z-20 opacity-90"></div>
+  </section>
+
+  <!-- ==================== SCREEN 2: PLAYER COUNT & NAMES ==================== -->
+  <section id="screen-players" class="screen bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-950 overflow-y-auto">
+    <div class="checker-ribbon h-3 w-full shrink-0"></div>
+    <div class="flex-1 max-w-4xl w-full mx-auto px-4 py-6 sm:py-8 flex flex-col justify-center">
+      <div class="text-center mb-6">
+        <span class="inline-block px-4 py-1 rounded-full bg-sky-500/20 border border-sky-400/50 text-sky-300 text-sm font-bold mb-2">STEP 1</span>
+        <h2 class="font-display text-4xl sm:text-5xl text-white">몇 명이 함께 레이싱할까요?</h2>
+        <p class="text-slate-300 mt-1 text-sm sm:text-base">인원을 고르고 가족 이름을 입력해 주세요!</p>
+      </div>
+
+      <!-- Player Count Selector -->
+      <div id="player-count-grid" class="grid grid-cols-5 gap-2.5 sm:gap-4 mb-6">
+        <!-- Populated by JS (2~6명) -->
+      </div>
+
+      <!-- Player Name Inputs -->
+      <div class="bg-slate-900/80 border-2 border-slate-700 rounded-3xl p-4 sm:p-6 shadow-2xl mb-6">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-bold text-amber-300 text-base sm:text-lg">👨‍👩‍👧‍👦 참가 레이서 이름</h3>
+          <span class="text-xs text-slate-400">터치해서 이름을 바꿀 수 있어요</span>
+        </div>
+        <div id="player-names-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-4">
+        <button id="btn-back-intro" type="button"
+          class="px-6 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 text-slate-200 font-bold text-base sm:text-lg transition active:scale-95">
+          ← 인트로
+        </button>
+        <button id="btn-go-select" type="button"
+          class="flex-1 sm:flex-none sm:px-12 py-4 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-slate-950 font-display text-2xl sm:text-3xl border-2 border-emerald-200 shadow-xl transition active:scale-95">
+          자동차 고르러 가기 →
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 3: CAR SELECTION (CARD ROTATION) ==================== -->
+  <section id="screen-select" class="screen bg-gradient-to-b from-slate-900 via-sky-950 to-slate-950 overflow-hidden">
+    <div class="checker-ribbon h-3 w-full shrink-0"></div>
+
+    <!-- Header -->
+    <div class="px-4 pt-3 pb-2 flex items-center justify-between max-w-6xl w-full mx-auto shrink-0">
+      <div class="flex items-center gap-3">
+        <div id="select-player-badge" class="w-11 h-11 rounded-2xl flex items-center justify-center font-display text-2xl text-slate-950 shadow-lg">1</div>
+        <div>
+          <div class="text-xs font-bold text-sky-300 uppercase tracking-wider">STEP 2 · 자동차 선택 (<span id="select-step-progress">1/2</span>)</div>
+          <h2 class="font-display text-2xl sm:text-3xl text-white">
+            <span id="select-player-name" class="text-amber-300">ROY</span>의 백지 자동차를 골라요!
+          </h2>
+        </div>
+      </div>
+      <div class="hidden sm:flex items-center gap-1.5 text-xs text-slate-300 bg-slate-800/80 px-3 py-1.5 rounded-full border border-slate-700">
+        <span>👆 좌우로 밀거나 화살표로 10종 샘플 회전</span>
+      </div>
+    </div>
+
+    <!-- 3D Rotating Card Carousel -->
+    <div class="relative flex-1 flex items-center justify-center overflow-hidden px-2" id="carousel-touch-area">
+      <div id="carousel-stage" class="carousel-stage relative w-full h-full max-w-5xl">
+        <!-- 10 cards injected by JS -->
+      </div>
+
+      <!-- Prev / Next Buttons -->
+      <button id="btn-carousel-prev" type="button" aria-label="이전 자동차"
+        class="absolute left-3 sm:left-6 z-30 w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-slate-900/85 hover:bg-amber-400 hover:text-slate-950 text-white border-2 border-slate-500 flex items-center justify-center text-3xl font-black shadow-2xl transition active:scale-90">
+        ‹
+      </button>
+      <button id="btn-carousel-next" type="button" aria-label="다음 자동차"
+        class="absolute right-3 sm:right-6 z-30 w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-slate-900/85 hover:bg-amber-400 hover:text-slate-950 text-white border-2 border-slate-500 flex items-center justify-center text-3xl font-black shadow-2xl transition active:scale-90">
+        ›
+      </button>
+    </div>
+
+    <!-- Bottom Info & Confirm Bar -->
+    <div class="px-4 pb-4 pt-2 max-w-4xl w-full mx-auto shrink-0">
+      <div class="bg-slate-900/90 border-2 border-slate-700 rounded-3xl px-5 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xl">
+        <div class="text-center sm:text-left">
+          <div class="flex items-center justify-center sm:justify-start gap-2">
+            <span id="selected-car-num" class="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-xs font-bold">#1 / 10</span>
+            <h3 id="selected-car-title" class="font-display text-2xl sm:text-3xl text-white">슈퍼 레이서</h3>
+          </div>
+          <p id="selected-car-desc" class="text-slate-300 text-xs sm:text-sm mt-0.5">낮고 날렵한 F1 스타일 초고속 레이싱카!</p>
+        </div>
+        <div class="flex items-center gap-2.5 w-full sm:w-auto">
+          <button id="btn-select-back" type="button"
+            class="px-4 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 font-bold text-sm transition active:scale-95">
+            이전
+          </button>
+          <button id="btn-confirm-car" type="button"
+            class="flex-1 sm:flex-none sm:px-9 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-display text-2xl border-2 border-yellow-200 shadow-lg transition active:scale-95">
+            이 차로 꾸미기! 🎨
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 4: 3D CAR CUSTOMIZATION STUDIO ==================== -->
+  <section id="screen-studio" class="screen bg-slate-950 overflow-hidden">
+    <!-- Top Bar -->
+    <div class="bg-slate-900/95 border-b border-slate-800 px-3 sm:px-5 py-2 flex items-center justify-between gap-2 shrink-0 pr-28 sm:pr-36">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div id="studio-player-badge" class="w-9 h-9 rounded-xl flex items-center justify-center font-display text-xl text-slate-950 shrink-0">1</div>
+        <div class="min-w-0">
+          <div class="text-[11px] font-bold text-amber-300 leading-tight">STEP 3 · 대각 쿼터뷰 커스텀 (<span id="studio-progress">1/2</span>)</div>
+          <div class="font-display text-lg sm:text-2xl text-white truncate">
+            <span id="studio-player-name" class="text-sky-300">ROY</span> · <span id="studio-car-name">슈퍼 레이서</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="btn-studio-undo" type="button"
+          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 transition active:scale-95">
+          ↩️ 되돌리기
+        </button>
+        <button id="btn-studio-clear" type="button"
+          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-900/70 border border-slate-600 text-xs sm:text-sm font-bold text-rose-300 transition active:scale-95">
+          🗑️ 초기화
+        </button>
+        <button id="btn-studio-done" type="button"
+          class="px-4 sm:px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-display text-base sm:text-xl border-2 border-emerald-200 shadow-lg transition active:scale-95">
+          완성! →
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Workspace (Landscape: 3D Car Left + Tools Right; Portrait: 3D Car Top + Tools Bottom) -->
+    <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+      <!-- 3D Quarter-View Painting Canvas -->
+      <div class="relative flex-1 min-h-[45%] bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 overflow-hidden">
+        <div id="studio-canvas-wrap" class="w-full h-full"></div>
+
+        <!-- Hint Pill -->
+        <div class="pointer-events-none absolute top-3 left-3 px-3.5 py-1.5 rounded-full bg-slate-900/80 border border-slate-600/80 text-xs sm:text-sm text-slate-200 backdrop-blur">
+          <span id="studio-mode-hint">✏️ 차 표면을 터치해 그리세요! 빈 배경을 드래그하면 차가 돌아가요</span>
+        </div>
+
+        <!-- View Angle & Mirror Controls (Bottom Overlay inside 3D Viewport) -->
+        <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-wrap items-center justify-center gap-1.5 bg-slate-900/85 border border-slate-700 rounded-2xl p-1.5 backdrop-blur shadow-xl max-w-[96%]">
+          <button type="button" data-view="quarter" class="view-btn active px-3 py-1.5 rounded-xl border border-slate-600 text-xs font-bold text-slate-200 transition">쿼터뷰</button>
+          <button type="button" data-view="front" class="view-btn px-2.5 py-1.5 rounded-xl border border-slate-600 text-xs font-bold text-slate-200 transition">앞</button>
+          <button type="button" data-view="side" class="view-btn px-2.5 py-1.5 rounded-xl border border-slate-600 text-xs font-bold text-slate-200 transition">옆</button>
+          <button type="button" data-view="back" class="view-btn px-2.5 py-1.5 rounded-xl border border-slate-600 text-xs font-bold text-slate-200 transition">뒤</button>
+          <button type="button" data-view="top" class="view-btn px-2.5 py-1.5 rounded-xl border border-slate-600 text-xs font-bold text-slate-200 transition">위</button>
+          <div class="w-px h-5 bg-slate-700 mx-0.5"></div>
+          <button id="btn-mirror-toggle" type="button"
+            class="px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-400 text-amber-300 text-xs font-bold transition active:scale-95">
+            🪞 양쪽 대칭 ON
+          </button>
+        </div>
+      </div>
+
+      <!-- Tool Palette Panel -->
+      <div class="w-full lg:w-[370px] xl:w-[400px] bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 p-3 sm:p-4 flex flex-col gap-3 overflow-y-auto slim-scroll shrink-0 max-h-[46%] lg:max-h-none">
+        <!-- Tools Row -->
+        <div>
+          <div class="text-xs font-bold text-slate-400 mb-1.5">🛠️ 꾸미기 도구</div>
+          <div class="grid grid-cols-6 gap-1.5" id="tool-buttons">
+            <button type="button" data-tool="pen" class="tool-btn active flex flex-col items-center justify-center py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 transition">
+              <span class="text-xl">🖊️</span>
+              <span class="text-[11px] font-bold mt-0.5">펜</span>
+            </button>
+            <button type="button" data-tool="brush" class="tool-btn flex flex-col items-center justify-center py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 transition">
+              <span class="text-xl">🖌️</span>
+              <span class="text-[11px] font-bold mt-0.5">붓</span>
+            </button>
+            <button type="button" data-tool="spray" class="tool-btn flex flex-col items-center justify-center py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 transition">
+              <span class="text-xl">💨</span>
+              <span class="text-[11px] font-bold mt-0.5">스프레이</span>
+            </button>
+            <button type="button" data-tool="fill" class="tool-btn flex flex-col items-center justify-center py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 transition">
+              <span class="text-xl">🪣</span>
+              <span class="text-[11px] font-bold mt-0.5">전체색칠</span>
+            </button>
+            <button type="button" data-tool="sticker" class="tool-btn flex flex-col items-center justify-center py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 transition">
+              <span class="text-xl">⭐</span>
+              <span class="text-[11px] font-bold mt-0.5">스티커</span>
+            </button>
+            <button type="button" data-tool="eraser" class="tool-btn flex flex-col items-center justify-center py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 transition">
+              <span class="text-xl">🧽</span>
+              <span class="text-[11px] font-bold mt-0.5">지우개</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Brush Size Slider -->
+        <div class="bg-slate-800/70 rounded-2xl px-3.5 py-2.5 border border-slate-700/80 flex items-center gap-3">
+          <span class="text-xs font-bold text-slate-300 shrink-0" id="size-label">굵기</span>
+          <input id="brush-size" type="range" min="6" max="44" value="18" class="flex-1 accent-amber-400 cursor-pointer" />
+          <span id="brush-size-val" class="text-xs font-bold text-amber-300 w-8 text-right">18</span>
+        </div>
+
+        <!-- Color Palette (hidden when sticker tool is active, or kept accessible) -->
+        <div id="color-section">
+          <div class="text-xs font-bold text-slate-400 mb-1.5">🎨 색상 팔레트</div>
+          <div id="color-palette" class="grid grid-cols-7 gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Sticker Picker -->
+        <div id="sticker-section">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold text-slate-400">✨ 스티커 (터치해서 차에 붙이기!)</span>
+            <span class="text-[11px] text-amber-300 font-bold" id="active-sticker-preview">선택: ⚡</span>
+          </div>
+          <div id="sticker-grid" class="grid grid-cols-6 gap-1.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 5: 3D RACING ==================== -->
+  <section id="screen-race" class="screen bg-sky-900 overflow-hidden relative">
+    <!-- 3D Race Canvas -->
+    <div id="race-canvas-wrap" class="absolute inset-0 z-0"></div>
+
+    <!-- Top HUD -->
+    <div class="relative z-20 p-3 sm:p-4 flex items-start justify-between pointer-events-none">
+      <!-- Left: Timer & Track Info -->
+      <div class="flex flex-col gap-2 pointer-events-auto">
+        <div class="bg-slate-950/80 border-2 border-amber-400/80 rounded-2xl px-4 py-2 backdrop-blur shadow-xl flex items-center gap-3">
+          <div>
+            <div class="text-[10px] font-bold text-amber-300 uppercase tracking-wider">RACE TIME</div>
+            <div id="race-timer" class="font-display text-3xl sm:text-4xl text-white leading-none">00.0<span class="text-lg text-amber-300">s</span></div>
+          </div>
+          <div class="h-9 w-px bg-slate-700"></div>
+          <div>
+            <div class="text-[10px] font-bold text-sky-300 uppercase tracking-wider">진행률</div>
+            <div id="race-progress-pct" class="font-display text-2xl sm:text-3xl text-emerald-300 leading-none">0%</div>
+          </div>
+        </div>
+
+        <!-- Replay Mode Bar (shown only during replay) -->
+        <div id="replay-controls" class="hidden items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-600/90 border border-rose-300 text-white font-display text-sm tracking-wider shadow-lg animate-pulse">
+            <span>●</span><span>REPLAY</span>
+          </span>
+          <button id="btn-exit-replay" type="button"
+            class="px-3.5 py-1.5 rounded-full bg-slate-900/90 hover:bg-amber-400 hover:text-slate-950 border border-amber-400 text-amber-300 font-bold text-xs sm:text-sm shadow-lg transition active:scale-95">
+            🏆 포디엄으로
+          </button>
+        </div>
+
+        <!-- Track Feature Badges -->
+        <div class="hidden sm:flex items-center gap-1.5 text-[11px] font-bold">
+          <span class="px-2.5 py-1 rounded-full bg-slate-950/75 border border-sky-400/50 text-sky-200 backdrop-blur">🌉 고가도로 교차로</span>
+          <span class="px-2.5 py-1 rounded-full bg-slate-950/75 border border-purple-400/50 text-purple-200 backdrop-blur">🚇 네온 터널</span>
+        </div>
+      </div>
+
+      <!-- Right: Live Standings (shifted left of mute button) -->
+      <div class="mr-20 sm:mr-28 bg-slate-950/80 border-2 border-slate-700 rounded-2xl p-2.5 sm:p-3 backdrop-blur shadow-xl min-w-[165px] sm:min-w-[205px] pointer-events-auto">
+        <div class="text-[11px] font-bold text-amber-300 mb-1.5 flex items-center justify-between">
+          <span>🏆 실시간 순위</span>
+          <span class="text-[10px] text-slate-400">터치=카메라</span>
+        </div>
+        <div id="live-standings" class="flex flex-col gap-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Countdown / Event Banner -->
+    <div id="race-banner"
+      class="pointer-events-none fixed inset-0 z-30 flex items-center justify-center opacity-0 transition-opacity duration-200">
+      <div id="race-banner-text"
+        class="font-display text-7xl sm:text-9xl text-yellow-300 drop-shadow-[0_10px_25px_rgba(0,0,0,0.85)]">
+        3
+      </div>
+    </div>
+
+    <!-- Boost Callout Ticker -->
+    <div id="boost-ticker"
+      class="pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 z-20 px-5 py-2 rounded-full bg-gradient-to-r from-orange-500/95 to-rose-500/95 border-2 border-yellow-200 text-white font-display text-lg sm:text-2xl shadow-2xl opacity-0 transition-all duration-300 scale-90">
+      🔥 ROY 터보 부스트!
+    </div>
+
+    <!-- Bottom HUD: Minimap + Camera Controls -->
+    <div class="fixed bottom-3 left-3 right-3 z-20 flex items-end justify-between pointer-events-none">
+      <!-- Minimap -->
+      <div class="bg-slate-950/80 border-2 border-slate-700 rounded-2xl p-2 backdrop-blur shadow-xl pointer-events-auto">
+        <canvas id="minimap-canvas" width="136" height="136" class="block rounded-xl bg-slate-900/90"></canvas>
+      </div>
+
+      <!-- Camera Switcher -->
+      <div class="flex flex-wrap items-center justify-end gap-1.5 bg-slate-950/80 border border-slate-700 rounded-2xl p-1.5 backdrop-blur shadow-xl pointer-events-auto">
+        <button type="button" data-cam="dynamic" class="cam-btn px-3 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition active:scale-95">🎥 다이나믹</button>
+        <button type="button" data-cam="leader" class="cam-btn px-3 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs sm:text-sm transition active:scale-95">🏎️ 1위 추적</button>
+        <button type="button" data-cam="aerial" class="cam-btn px-3 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs sm:text-sm transition active:scale-95">🚁 전체 트랙</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 6: WINNER CELEBRATION OVERLAY ==================== -->
+  <section id="screen-winner" class="screen bg-slate-950/88 backdrop-blur-md z-40 items-center justify-center p-4 overflow-y-auto">
+    <div class="relative w-full max-w-2xl bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900 border-4 border-amber-400 rounded-[2rem] p-5 sm:p-7 shadow-[0_0_60px_rgba(251,191,36,0.4)] text-center overflow-hidden my-auto">
+      <!-- Top Checkered Strip -->
+      <div class="checker-ribbon h-4 w-full absolute top-0 left-0"></div>
+
+      <!-- Waving Checkered Flags SVG + Winner Title -->
+      <div class="mt-3 flex items-center justify-center gap-3 sm:gap-5">
+        <!-- Left Checkered Flag -->
+        <svg class="w-14 h-14 sm:w-20 sm:h-20 animate-flag shrink-0" viewBox="0 0 80 80" fill="none">
+          <rect x="8" y="8" width="6" height="66" rx="3" fill="#e2e8f0" />
+          <circle cx="11" cy="8" r="5" fill="#facc15" />
+          <g transform="translate(14, 12)">
+            <rect x="0" y="0" width="12" height="10" fill="#111827" />
+            <rect x="12" y="0" width="12" height="10" fill="#ffffff" />
+            <rect x="24" y="0" width="12" height="10" fill="#111827" />
+            <rect x="36" y="0" width="12" height="10" fill="#ffffff" />
+            <rect x="0" y="10" width="12" height="10" fill="#ffffff" />
+            <rect x="12" y="10" width="12" height="10" fill="#111827" />
+            <rect x="24" y="10" width="12" height="10" fill="#ffffff" />
+            <rect x="36" y="10" width="12" height="10" fill="#111827" />
+            <rect x="0" y="20" width="12" height="10" fill="#111827" />
+            <rect x="12" y="20" width="12" height="10" fill="#ffffff" />
+            <rect x="24" y="20" width="12" height="10" fill="#111827" />
+            <rect x="36" y="20" width="12" height="10" fill="#ffffff" />
+            <rect x="0" y="30" width="12" height="10" fill="#ffffff" />
+            <rect x="12" y="30" width="12" height="10" fill="#111827" />
+            <rect x="24" y="30" width="12" height="10" fill="#ffffff" />
+            <rect x="36" y="30" width="12" height="10" fill="#111827" />
+            <rect x="0" y="0" width="48" height="40" stroke="#facc15" stroke-width="2" />
+          </g>
+        </svg>
+
+        <div>
+          <div class="text-sm sm:text-base font-bold text-amber-300 tracking-widest">🏆 FINISH! 오늘의 1위 우승자 🏆</div>
+          <h2 id="winner-name" class="font-display text-5xl sm:text-7xl text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-amber-400 to-orange-500 drop-shadow mt-1">
+            ROY
+          </h2>
+        </div>
+
+        <!-- Right Checkered Flag -->
+        <svg class="w-14 h-14 sm:w-20 sm:h-20 animate-flag-right shrink-0" viewBox="0 0 80 80" fill="none">
+          <rect x="66" y="8" width="6" height="66" rx="3" fill="#e2e8f0" />
+          <circle cx="69" cy="8" r="5" fill="#facc15" />
+          <g transform="translate(18, 12)">
+            <rect x="0" y="0" width="12" height="10" fill="#ffffff" />
+            <rect x="12" y="0" width="12" height="10" fill="#111827" />
+            <rect x="24" y="0" width="12" height="10" fill="#ffffff" />
+            <rect x="36" y="0" width="12" height="10" fill="#111827" />
+            <rect x="0" y="10" width="12" height="10" fill="#111827" />
+            <rect x="12" y="10" width="12" height="10" fill="#ffffff" />
+            <rect x="24" y="10" width="12" height="10" fill="#111827" />
+            <rect x="36" y="10" width="12" height="10" fill="#ffffff" />
+            <rect x="0" y="20" width="12" height="10" fill="#ffffff" />
+            <rect x="12" y="20" width="12" height="10" fill="#111827" />
+            <rect x="24" y="20" width="12" height="10" fill="#ffffff" />
+            <rect x="36" y="20" width="12" height="10" fill="#111827" />
+            <rect x="0" y="30" width="12" height="10" fill="#111827" />
+            <rect x="12" y="30" width="12" height="10" fill="#ffffff" />
+            <rect x="24" y="30" width="12" height="10" fill="#111827" />
+            <rect x="36" y="30" width="12" height="10" fill="#ffffff" />
+            <rect x="0" y="0" width="48" height="40" stroke="#facc15" stroke-width="2" />
+          </g>
+        </svg>
+      </div>
+
+      <!-- 3D Podium Showcase (1st, 2nd, 3rd) -->
+      <div id="winner-canvas-wrap" class="w-full h-52 sm:h-64 my-3 rounded-2xl bg-gradient-to-b from-indigo-950/80 via-slate-950/80 to-slate-950 border-2 border-amber-400/50 overflow-hidden shadow-inner"></div>
+
+      <!-- Final Rankings List -->
+      <div id="final-rankings" class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4 text-left">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-col sm:flex-row gap-2.5 justify-center">
+        <button id="btn-replay-race" type="button"
+          class="py-3.5 px-5 rounded-2xl bg-gradient-to-r from-sky-400 to-indigo-500 text-slate-950 font-display text-xl sm:text-2xl border-2 border-sky-200 shadow-xl transition active:scale-95">
+          🎬 다시보기
+        </button>
+        <button id="btn-race-again" type="button"
+          class="flex-1 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-display text-xl sm:text-2xl border-2 border-yellow-200 shadow-xl transition active:scale-95">
+          🏁 새 랜덤 트랙으로 다시 달리기!
+        </button>
+        <button id="btn-new-game" type="button"
+          class="py-3.5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 text-white font-bold text-sm sm:text-base transition active:scale-95">
+          🎨 새 자동차 꾸미기
+        </button>
+      </div>
+    </div>
+  </section>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CONSTANTS & GAME STATE
+  // =========================================================================
+  const PLAYER_COLORS = ['#facc15', '#38bdf8', '#fb7185', '#4ade80', '#c084fc', '#fb923c'];
+  const DEFAULT_NAMES = ['ROY', '엄마', '아빠', '동생', '할머니', '할아버지'];
+
+  const PALETTE_COLORS = [
+    '#ef4444', '#f97316', '#facc15', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6',
+    '#ec4899', '#111827', '#ffffff', '#94a3b8', '#78350f', '#a3e635', '#f43f5e'
+  ];
+
+  const STICKERS = [
+    '⚡', '⭐', '🔥', '❤️', '👑', '🌈',
+    '🚀', '🦖', '🦈', '🦄', '🏁', '💎',
+    '1️⃣', '2️⃣', '3️⃣', '7️⃣', '😎', '👀'
+  ];
+
+  const CAR_SAMPLES = [
+    { id: 'super_racer', name: '슈퍼 레이서', desc: '낮고 날렵한 F1 스타일 초고속 레이싱카!', badge: 'SPEED' },
+    { id: 'turbo_sports', name: '터보 스포츠카', desc: '멋진 리어 스포일러가 달린 스트리트 쿠페!', badge: 'SPORT' },
+    { id: 'monster_truck', name: '몬스터 트럭', desc: '거대한 바퀴로 무엇이든 밟고 달리는 오프로더!', badge: 'POWER' },
+    { id: 'bubble_beetle', name: '동글동글 비틀', desc: '귀엽고 둥근 지붕이 매력적인 클래식카!', badge: 'CUTE' },
+    { id: 'cyber_future', name: '사이버 퓨처카', desc: '각진 미래형 디자인의 하이테크 슈퍼카!', badge: 'FUTURE' },
+    { id: 'rally_suv', name: '랠리 SUV', desc: '루프랙과 스페어 타이어를 장착한 모험가 SUV!', badge: 'RALLY' },
+    { id: 'pickup_truck', name: '픽업 트럭', desc: '넓은 짐칸이 있어 꾸미기 좋은 튼튼한 트럭!', badge: 'TRUCK' },
+    { id: 'mini_kart', name: '미니 고카트', desc: '오픈 콕핏으로 바람을 가르는 아기자기한 카트!', badge: 'KART' },
+    { id: 'happy_van', name: '캠핑 미니밴', desc: '넓은 옆면에 그림과 스티커를 가득 붙일 수 있어요!', badge: 'FAMILY' },
+    { id: 'rocket_dragster', name: '로켓 드래그스터', desc: '뒤에 쌍발 제트 부스터가 달린 로켓 레이서!', badge: 'ROCKET' }
+  ];
+
+  const state = {
+    screen: 'intro',
+    playerCount: 3,
+    players: [], // { id, name, color, carIndex, paintCanvas, texture, undoStack }
+    currentPlayerIdx: 0,
+    carouselIndex: 0,
+    // Studio
+    tool: 'pen',
+    color: '#ef4444',
+    brushSize: 18,
+    sticker: '⚡',
+    mirror: true,
+    // Audio
+    muted: false,
+    audioReady: false,
+    // Race
+    cameraMode: 'dynamic',
+    focusPlayerId: null
+  };
+
+  // =========================================================================
+  // 2. WEB AUDIO API SOUND ENGINE (Exciting BGM + Engine + Zooming Whoosh)
+  // =========================================================================
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.bgmTimer = null;
+      this.bgmStep = 0;
+      this.bgmMode = 'none'; // 'intro' | 'race' | 'none'
+      this.engineOsc1 = null;
+      this.engineOsc2 = null;
+      this.engineGain = null;
+      this.whooshTimer = null;
+    }
+
+    init() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = state.muted ? 0 : 0.45;
+      this.master.connect(this.ctx.destination);
+      state.audioReady = true;
+    }
+
+    setMuted(m) {
+      state.muted = m;
+      if (this.master && this.ctx) {
+        this.master.gain.setTargetAtTime(m ? 0 : 0.45, this.ctx.currentTime, 0.04);
+      }
+    }
+
+    playTone(freq, duration, type = 'square', gainVal = 0.15, slideTo = null) {
+      if (!this.ctx || state.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+      }
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    playClick() {
+      this.init();
+      this.playTone(520, 0.07, 'triangle', 0.16, 740);
+    }
+
+    playPop() {
+      this.init();
+      this.playTone(360, 0.09, 'sine', 0.2, 680);
+    }
+
+    playCountdown(isGo) {
+      this.init();
+      if (isGo) {
+        this.playTone(880, 0.45, 'sawtooth', 0.22, 920);
+        this.playTone(1320, 0.45, 'triangle', 0.18);
+      } else {
+        this.playTone(440, 0.16, 'square', 0.18);
+      }
+    }
+
+    // Zooming race car Doppler whoosh ("쌩쌩~")
+    playZoomWhoosh() {
+      if (!this.ctx || state.muted) return;
+      const now = this.ctx.currentTime;
+      const dur = 0.85;
+      const bufSize = Math.floor(this.ctx.sampleRate * dur);
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buf;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.value = 3.2;
+      filter.frequency.setValueAtTime(1400, now);
+      filter.frequency.exponentialRampToValueAtTime(240, now + dur);
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.32, now + 0.22);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      noise.connect(filter);
+      filter.connect(g);
+      g.connect(this.master);
+      noise.start(now);
+
+      // Engine Doppler pitch sweep alongside whoosh
+      this.playTone(340, dur, 'sawtooth', 0.11, 110);
+    }
+
+    // Heart-pumping Engine Rev ("부릉~ 부르릉!")
+    playEngineRev() {
+      this.init();
+      if (!this.ctx || state.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc2.type = 'triangle';
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(420, now);
+      filter.frequency.linearRampToValueAtTime(1100, now + 0.35);
+      filter.frequency.linearRampToValueAtTime(500, now + 0.75);
+
+      osc.frequency.setValueAtTime(68, now);
+      osc.frequency.exponentialRampToValueAtTime(195, now + 0.32);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.6);
+      osc.frequency.exponentialRampToValueAtTime(230, now + 0.92);
+      osc.frequency.exponentialRampToValueAtTime(80, now + 1.3);
+
+      osc2.frequency.setValueAtTime(34, now);
+      osc2.frequency.exponentialRampToValueAtTime(98, now + 0.32);
+      osc2.frequency.exponentialRampToValueAtTime(48, now + 0.6);
+      osc2.frequency.exponentialRampToValueAtTime(115, now + 0.92);
+      osc2.frequency.exponentialRampToValueAtTime(40, now + 1.3);
+
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.24, now + 0.1);
+      g.gain.setValueAtTime(0.22, now + 0.9);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.35);
+
+      osc.connect(filter);
+      osc2.connect(filter);
+      filter.connect(g);
+      g.connect(this.master);
+
+      osc.start(now);
+      osc2.start(now);
+      osc.stop(now + 1.4);
+      osc2.stop(now + 1.4);
+    }
+
+    startContinuousEngine() {
+      this.stopContinuousEngine();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc1 = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+
+      osc1.type = 'sawtooth';
+      osc2.type = 'triangle';
+      osc1.frequency.setValueAtTime(75, now);
+      osc2.frequency.setValueAtTime(37.5, now);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(320, now);
+      g.gain.setValueAtTime(0.08, now);
+
+      osc1.connect(filter);
+      osc2.connect(filter);
+      filter.connect(g);
+      g.connect(this.master);
+      osc1.start(now);
+      osc2.start(now);
+
+      this.engineOsc1 = osc1;
+      this.engineOsc2 = osc2;
+      this.engineGain = g;
+    }
+
+    updateEnginePitch(speedNorm) {
+      if (!this.engineOsc1 || !this.ctx) return;
+      const freq = 65 + speedNorm * 115;
+      this.engineOsc1.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.08);
+      this.engineOsc2.frequency.setTargetAtTime(freq * 0.5, this.ctx.currentTime, 0.08);
+    }
+
+    stopContinuousEngine() {
+      if (this.engineOsc1) {
+        try { this.engineOsc1.stop(); this.engineOsc1.disconnect(); } catch (e) {}
+        this.engineOsc1 = null;
+      }
+      if (this.engineOsc2) {
+        try { this.engineOsc2.stop(); this.engineOsc2.disconnect(); } catch (e) {}
+        this.engineOsc2 = null;
+      }
+      this.engineGain = null;
+    }
+
+    startBGM(mode = 'intro') {
+      this.init();
+      if (this.bgmMode === mode && this.bgmTimer) return;
+      this.stopBGM();
+      this.bgmMode = mode;
+      this.bgmStep = 0;
+
+      // Exciting arcade racing melody (C major / A minor upbeat)
+      const melody = mode === 'race'
+        ? [523, 659, 784, 659, 880, 784, 659, 587, 523, 659, 784, 1046, 987, 880, 784, 659]
+        : [523, 0, 659, 784, 880, 0, 784, 659, 587, 659, 784, 659, 523, 0, 392, 0];
+      const bass = [131, 131, 165, 165, 175, 175, 196, 196];
+      const intervalMs = mode === 'race' ? 145 : 175;
+
+      this.bgmTimer = setInterval(() => {
+        if (!this.ctx || state.muted) return;
+        const step = this.bgmStep++;
+        const note = melody[step % melody.length];
+        const bNote = bass[Math.floor(step / 2) % bass.length];
+
+        if (note > 0) {
+          this.playTone(note, intervalMs / 1000 * 0.8, 'square', 0.085);
+        }
+        if (step % 2 === 0) {
+          this.playTone(bNote, intervalMs / 1000 * 1.4, 'triangle', 0.14);
+        }
+        // Kick on 0, 4, 8, 12
+        if (step % 4 === 0) {
+          this.playTone(130, 0.09, 'sine', 0.2, 42);
+        }
+        // Hi-hat on offbeats
+        if (step % 2 === 1) {
+          this.playTone(4200, 0.025, 'square', 0.025);
+        }
+      }, intervalMs);
+
+      if (mode === 'intro') {
+        this.whooshTimer = setInterval(() => {
+          if (state.screen === 'intro' && !state.muted) {
+            this.playZoomWhoosh();
+          }
+        }, 3600);
+      }
+    }
+
+    stopBGM() {
+      if (this.bgmTimer) {
+        clearInterval(this.bgmTimer);
+        this.bgmTimer = null;
+      }
+      if (this.whooshTimer) {
+        clearInterval(this.whooshTimer);
+        this.whooshTimer = null;
+      }
+      this.bgmMode = 'none';
+    }
+
+    playFanfare() {
+      this.init();
+      const notes = [
+        [523, 0], [659, 120], [784, 240], [1046, 380],
+        [784, 560], [1046, 700]
+      ];
+      notes.forEach(([freq, delay], i) => {
+        setTimeout(() => {
+          this.playTone(freq, i === notes.length - 1 ? 0.7 : 0.22, 'triangle', 0.22);
+          this.playTone(freq * 0.5, i === notes.length - 1 ? 0.7 : 0.22, 'sawtooth', 0.1);
+        }, delay);
+      });
+    }
+  }
+
+  const sound = new SoundEngine();
+
+  // =========================================================================
+  // 3. 3D CAR BUILDER WITH BOX-PROJECTED PAINTABLE UV ATLAS
+  // =========================================================================
+  // Texture Atlas (1024x1024):
+  //   Top (Y+):        u in [0.02, 0.48], v in [0.52, 0.98]
+  //   Right Side (X+): u in [0.52, 0.98], v in [0.52, 0.98]
+  //   Left Side (X-):  u in [0.52, 0.98], v in [0.02, 0.48]
+  //   Front (Z-):      u in [0.02, 0.24], v in [0.02, 0.48]
+  //   Back (Z+):       u in [0.26, 0.48], v in [0.02, 0.48]
+  function createBlankPaintCanvas() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 512, 512);
+    return c;
+  }
+
+  function applyBoxProjectionUV(geometry, offsetX, offsetY, offsetZ) {
+    const pos = geometry.attributes.position;
+    const norm = geometry.attributes.normal;
+    const uv = geometry.attributes.uv;
+
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+    for (let i = 0; i < pos.count; i++) {
+      const cx = pos.getX(i) + offsetX;
+      const cy = pos.getY(i) + offsetY;
+      const cz = pos.getZ(i) + offsetZ;
+      const nx = norm.getX(i);
+      const ny = norm.getY(i);
+      const nz = norm.getZ(i);
+
+      const nxNorm = clamp01((cx + 1.2) / 2.4);
+      const nyNorm = clamp01((cy - 0.15) / 1.75);
+      const nzNorm = clamp01((cz + 2.3) / 4.6);
+
+      let u = 0.05, v = 0.05;
+      if (Math.abs(ny) >= Math.abs(nx) && Math.abs(ny) >= Math.abs(nz)) {
+        if (ny > 0) {
+          // Top
+          u = 0.02 + nxNorm * 0.46;
+          v = 0.52 + (1 - nzNorm) * 0.46;
+        } else {
+          // Bottom
+          u = 0.02 + nxNorm * 0.06;
+          v = 0.02 + nzNorm * 0.06;
+        }
+      } else if (Math.abs(nx) >= Math.abs(nz)) {
+        if (nx > 0) {
+          // Right side
+          u = 0.52 + nzNorm * 0.46;
+          v = 0.52 + nyNorm * 0.46;
+        } else {
+          // Left side
+          u = 0.52 + nzNorm * 0.46;
+          v = 0.02 + nyNorm * 0.46;
+        }
+      } else {
+        if (nz < 0) {
+          // Front
+          u = 0.02 + nxNorm * 0.22;
+          v = 0.02 + nyNorm * 0.46;
+        } else {
+          // Back
+          u = 0.26 + (1 - nxNorm) * 0.22;
+          v = 0.02 + nyNorm * 0.46;
+        }
+      }
+      uv.setXY(i, u, v);
+    }
+    uv.needsUpdate = true;
+  }
+
+  function buildCarMesh(modelId, paintTexture, showOutlines = false) {
+    const root = new THREE.Group();
+    const paintableMeshes = [];
+
+    const bodyMat = new THREE.MeshStandardMaterial({
+      map: paintTexture,
+      roughness: 0.38,
+      metalness: 0.08
+    });
+
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3, metalness: 0.6 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      roughness: 0.12,
+      metalness: 0.4,
+      transparent: true,
+      opacity: 0.65
+    });
+    const headLightMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.5 });
+    const tailLightMat = new THREE.MeshStandardMaterial({ color: 0xf87171, emissive: 0xef4444, emissiveIntensity: 0.45 });
+    const accentDarkMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.3 });
+    const outlineMat = new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.55 });
+
+    const addBodyBox = (w, h, d, x, y, z, slopeFront = 0, slopeBack = 0) => {
+      const geom = new THREE.BoxGeometry(w, h, d);
+      if (slopeFront || slopeBack) {
+        const pos = geom.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          if (pos.getY(i) > 0) {
+            if (pos.getZ(i) < 0 && slopeFront) pos.setZ(i, pos.getZ(i) + slopeFront);
+            if (pos.getZ(i) > 0 && slopeBack) pos.setZ(i, pos.getZ(i) - slopeBack);
+          }
+        }
+        geom.computeVertexNormals();
+      }
+      applyBoxProjectionUV(geom, x, y, z);
+      const mesh = new THREE.Mesh(geom, bodyMat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      root.add(mesh);
+      paintableMeshes.push(mesh);
+
+      if (showOutlines) {
+        const edges = new THREE.EdgesGeometry(geom, 20);
+        const line = new THREE.LineSegments(edges, outlineMat);
+        mesh.add(line);
+      }
+      return mesh;
+    };
+
+    const addWheel = (x, y, z, radius = 0.42, width = 0.34) => {
+      const wg = new THREE.Group();
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 18), tireMat);
+      tire.rotation.z = Math.PI / 2;
+      tire.castShadow = true;
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.55, radius * 0.55, width + 0.03, 12), rimMat);
+      rim.rotation.z = Math.PI / 2;
+      wg.add(tire, rim);
+      wg.position.set(x, y, z);
+      root.add(wg);
+      return wg;
+    };
+
+    const addLights = (frontZ, backZ, y, halfW) => {
+      [-halfW, halfW].forEach((lx) => {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), headLightMat);
+        hl.position.set(lx, y, frontZ);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.08), tailLightMat);
+        tl.position.set(lx, y, backZ);
+        root.add(hl, tl);
+      });
+    };
+
+    const addWindshield = (w, h, d, x, y, z) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glassMat);
+      m.position.set(x, y, z);
+      root.add(m);
+    };
+
+    // Build distinct geometry per modelId (-Z is FRONT, +Z is BACK)
+    switch (modelId) {
+      case 'super_racer': {
+        addBodyBox(1.5, 0.46, 3.8, 0, 0.52, 0, 0.5, 0);
+        addBodyBox(1.9, 0.16, 0.55, 0, 0.34, -1.95); // front wing
+        addBodyBox(1.05, 0.42, 1.35, 0, 0.92, 0.25, 0.35, 0.2); // cockpit
+        addBodyBox(1.85, 0.14, 0.48, 0, 1.18, 1.72); // rear wing
+        const strutL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.24), accentDarkMat);
+        strutL.position.set(-0.55, 0.92, 1.72);
+        const strutR = strutL.clone(); strutR.position.x = 0.55;
+        root.add(strutL, strutR);
+        addWindshield(0.95, 0.26, 0.5, 0, 0.96, -0.2);
+        addWheel(-0.92, 0.42, -1.25, 0.42, 0.36);
+        addWheel(0.92, 0.42, -1.25, 0.42, 0.36);
+        addWheel(-0.95, 0.46, 1.25, 0.46, 0.44);
+        addWheel(0.95, 0.46, 1.25, 0.46, 0.44);
+        addLights(-1.92, 1.92, 0.56, 0.48);
+        break;
+      }
+      case 'turbo_sports': {
+        addBodyBox(1.9, 0.56, 3.85, 0, 0.58, 0, 0.18, 0.08);
+        addBodyBox(1.52, 0.54, 1.85, 0, 1.08, 0.15, 0.45, 0.35);
+        addBodyBox(1.85, 0.12, 0.4, 0, 1.14, 1.72); // spoiler
+        addWindshield(1.38, 0.36, 0.12, 0, 1.1, -0.58);
+        addWheel(-0.95, 0.42, -1.2, 0.42, 0.34);
+        addWheel(0.95, 0.42, -1.2, 0.42, 0.34);
+        addWheel(-0.95, 0.42, 1.2, 0.42, 0.36);
+        addWheel(0.95, 0.42, 1.2, 0.42, 0.36);
+        addLights(-1.94, 1.94, 0.64, 0.62);
+        break;
+      }
+      case 'monster_truck': {
+        addBodyBox(1.95, 0.65, 3.6, 0, 1.05, 0);
+        addBodyBox(1.65, 0.62, 1.55, 0, 1.62, -0.15, 0.25, 0.1);
+        addWindshield(1.48, 0.42, 0.12, 0, 1.64, -0.82);
+        const axle1 = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.18, 0.22), accentDarkMat);
+        axle1.position.set(0, 0.65, -1.15);
+        const axle2 = axle1.clone(); axle2.position.z = 1.15;
+        root.add(axle1, axle2);
+        addWheel(-1.12, 0.68, -1.15, 0.68, 0.52);
+        addWheel(1.12, 0.68, -1.15, 0.68, 0.52);
+        addWheel(-1.12, 0.68, 1.15, 0.68, 0.52);
+        addWheel(1.12, 0.68, 1.15, 0.68, 0.52);
+        addLights(-1.82, 1.82, 1.12, 0.66);
+        break;
+      }
+      case 'bubble_beetle': {
+        addBodyBox(1.85, 0.58, 3.3, 0, 0.6, 0, 0.25, 0.25);
+        addBodyBox(1.52, 0.68, 1.95, 0, 1.16, 0.05, 0.45, 0.45);
+        addWindshield(1.32, 0.38, 0.12, 0, 1.16, -0.72);
+        addWheel(-0.92, 0.42, -1.02, 0.42, 0.32);
+        addWheel(0.92, 0.42, -1.02, 0.42, 0.32);
+        addWheel(-0.92, 0.42, 1.02, 0.42, 0.32);
+        addWheel(0.92, 0.42, 1.02, 0.42, 0.32);
+        addLights(-1.66, 1.66, 0.68, 0.58);
+        break;
+      }
+      case 'cyber_future': {
+        addBodyBox(2.0, 0.52, 4.0, 0, 0.56, 0, 0.35, 0.12);
+        addBodyBox(1.68, 0.56, 2.35, 0, 1.04, 0.1, 0.85, 0.55);
+        const lightBar = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.1, 0.08), headLightMat);
+        lightBar.position.set(0, 0.66, -2.01);
+        const rearBar = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.1, 0.08), tailLightMat);
+        rearBar.position.set(0, 0.72, 2.01);
+        root.add(lightBar, rearBar);
+        addWheel(-0.98, 0.44, -1.25, 0.44, 0.36);
+        addWheel(0.98, 0.44, -1.25, 0.44, 0.36);
+        addWheel(-0.98, 0.44, 1.25, 0.44, 0.36);
+        addWheel(0.98, 0.44, 1.25, 0.44, 0.36);
+        break;
+      }
+      case 'rally_suv': {
+        addBodyBox(1.92, 0.68, 3.7, 0, 0.72, 0);
+        addBodyBox(1.72, 0.68, 2.25, 0, 1.36, 0.35, 0.25, 0.05);
+        addWindshield(1.54, 0.45, 0.12, 0, 1.36, -0.68);
+        // Roof rack + spare tire
+        const rack = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 1.6), accentDarkMat);
+        rack.position.set(0, 1.75, 0.45);
+        const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.24, 14), tireMat);
+        spare.rotation.x = Math.PI / 2;
+        spare.position.set(0, 0.96, 1.94);
+        root.add(rack, spare);
+        addWheel(-0.96, 0.48, -1.18, 0.48, 0.38);
+        addWheel(0.96, 0.48, -1.18, 0.48, 0.38);
+        addWheel(-0.96, 0.48, 1.18, 0.48, 0.38);
+        addWheel(0.96, 0.48, 1.18, 0.48, 0.38);
+        addLights(-1.87, 1.87, 0.78, 0.64);
+        break;
+      }
+      case 'pickup_truck': {
+        addBodyBox(1.9, 0.6, 3.9, 0, 0.68, 0);
+        addBodyBox(1.72, 0.68, 1.4, 0, 1.28, -0.45, 0.25, 0.05);
+        addBodyBox(1.86, 0.36, 1.45, 0, 1.02, 1.15); // cargo bed rim
+        addWindshield(1.52, 0.44, 0.12, 0, 1.3, -1.06);
+        addWheel(-0.95, 0.46, -1.25, 0.46, 0.38);
+        addWheel(0.95, 0.46, -1.25, 0.46, 0.38);
+        addWheel(-0.95, 0.46, 1.25, 0.46, 0.38);
+        addWheel(0.95, 0.46, 1.25, 0.46, 0.38);
+        addLights(-1.97, 1.97, 0.76, 0.62);
+        break;
+      }
+      case 'mini_kart': {
+        addBodyBox(1.55, 0.38, 3.1, 0, 0.46, 0, 0.25, 0);
+        addBodyBox(0.95, 0.32, 0.9, 0, 0.75, -0.95, 0.25, 0); // front cowl
+        addBodyBox(1.1, 0.55, 0.35, 0, 0.92, 0.75); // seat back
+        const wheelSteer = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.04, 8, 16), accentDarkMat);
+        wheelSteer.position.set(0, 0.98, -0.35);
+        wheelSteer.rotation.x = 0.5;
+        root.add(wheelSteer);
+        addWheel(-0.88, 0.36, -1.0, 0.36, 0.3);
+        addWheel(0.88, 0.36, -1.0, 0.36, 0.3);
+        addWheel(-0.92, 0.4, 1.0, 0.4, 0.38);
+        addWheel(0.92, 0.4, 1.0, 0.4, 0.38);
+        addLights(-1.56, 1.56, 0.5, 0.45);
+        break;
+      }
+      case 'happy_van': {
+        addBodyBox(1.94, 1.24, 3.75, 0, 0.98, 0, 0.22, 0.08);
+        addWindshield(1.66, 0.48, 0.12, 0, 1.26, -1.78);
+        addWheel(-0.96, 0.42, -1.15, 0.42, 0.34);
+        addWheel(0.96, 0.42, -1.15, 0.42, 0.34);
+        addWheel(-0.96, 0.42, 1.15, 0.42, 0.34);
+        addWheel(0.96, 0.42, 1.15, 0.42, 0.34);
+        addLights(-1.88, 1.88, 0.64, 0.66);
+        break;
+      }
+      case 'rocket_dragster': {
+        addBodyBox(1.38, 0.48, 4.15, 0, 0.54, -0.05, 0.6, 0);
+        addBodyBox(1.02, 0.46, 1.35, 0, 0.96, 0.55, 0.45, 0.2);
+        // Twin rocket thrusters
+        [-0.42, 0.42].forEach((tx) => {
+          const thr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.75, 14), accentDarkMat);
+          thr.rotation.x = Math.PI / 2;
+          thr.position.set(tx, 0.64, 2.08);
+          const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.1, 12), headLightMat);
+          glow.rotation.x = Math.PI / 2;
+          glow.position.set(tx, 0.64, 2.46);
+          root.add(thr, glow);
+        });
+        addWindshield(0.88, 0.26, 0.42, 0, 1.0, 0.05);
+        addWheel(-0.78, 0.36, -1.45, 0.36, 0.26);
+        addWheel(0.78, 0.36, -1.45, 0.36, 0.26);
+        addWheel(-0.98, 0.52, 1.28, 0.52, 0.48);
+        addWheel(0.98, 0.52, 1.28, 0.52, 0.48);
+        addLights(-2.12, 2.02, 0.54, 0.38);
+        break;
+      }
+    }
+
+    return { root, paintableMeshes };
+  }
+
+  // Generate static 3/4 thumbnail DataURLs for the 10 blank car cards
+  const sampleThumbnails = {};
+  function generateCarThumbnails() {
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(340, 240);
+    renderer.setClearColor(0x000000, 0);
+
+    const scene = new THREE.Scene();
+    scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+    const dir = new THREE.DirectionalLight(0xffffff, 0.75);
+    dir.position.set(6, 10, 7);
+    scene.add(dir);
+    const fill = new THREE.DirectionalLight(0x93c5fd, 0.35);
+    fill.position.set(-6, 4, -5);
+    scene.add(fill);
+
+    const cam = new THREE.PerspectiveCamera(34, 340 / 240, 0.1, 50);
+    cam.position.set(4.5, 3.1, -5.0); // Diagonal 3/4 front-right quarter view!
+    cam.lookAt(0, 0.65, 0);
+
+    const blankCanvas = createBlankPaintCanvas();
+    const blankTex = new THREE.CanvasTexture(blankCanvas);
+
+    CAR_SAMPLES.forEach((sample) => {
+      const { root } = buildCarMesh(sample.id, blankTex, true);
+      scene.add(root);
+      renderer.render(scene, cam);
+      sampleThumbnails[sample.id] = renderer.domElement.toDataURL('image/png');
+      scene.remove(root);
+    });
+
+    blankTex.dispose();
+    renderer.dispose();
+  }
+
+  // =========================================================================
+  // 4. UI NAVIGATION & TOAST
+  // =========================================================================
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('opacity-0');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2100);
+  }
+
+  function switchScreen(name) {
+    state.screen = name;
+    document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
+    const target = document.getElementById('screen-' + name);
+    if (target) target.classList.add('active');
+
+    if (name !== 'intro') stopIntroScene();
+    if (name !== 'studio') stopStudioScene();
+    if (name !== 'race') stopRaceScene();
+    if (name !== 'winner') stopWinnerScene();
+
+    if (name === 'intro') startIntroScene();
+    if (name === 'players') renderPlayerSetup();
+    if (name === 'select') renderCarouselScreen();
+    if (name === 'studio') startStudioForCurrentPlayer();
+    if (name === 'race') startRace();
+  }
+
+  // =========================================================================
+  // 5. INTRO 3D ANIMATED BACKGROUND
+  // =========================================================================
+  let introRAF = null;
+  let introRenderer = null;
+
+  function startIntroScene() {
+    stopIntroScene();
+    const wrap = document.getElementById('intro-canvas-wrap');
+    wrap.innerHTML = '';
+    const w = wrap.clientWidth || window.innerWidth;
+    const h = wrap.clientHeight || window.innerHeight;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    wrap.appendChild(renderer.domElement);
+    introRenderer = renderer;
+
+    const scene = new THREE.Scene();
+    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    const dl = new THREE.DirectionalLight(0xfef08a, 0.9);
+    dl.position.set(8, 12, 6);
+    scene.add(dl);
+
+    const cam = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+    cam.position.set(0, 6.5, 13);
+    cam.lookAt(0, 0.5, 0);
+
+    // Racing road strip
+    const road = new THREE.Mesh(
+      new THREE.PlaneGeometry(60, 9),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+    );
+    road.rotation.x = -Math.PI / 2;
+    scene.add(road);
+
+    // Dashed road stripes
+    const stripes = [];
+    for (let i = -10; i <= 10; i++) {
+      const s = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.05, 0.25),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+      );
+      s.position.set(i * 3.2, 0.04, 0);
+      scene.add(s);
+      stripes.push(s);
+    }
+
+    // 3 colorful demo cars zooming across
+    const demoColors = ['#ef4444', '#38bdf8', '#facc15'];
+    const demoModels = ['super_racer', 'monster_truck', 'rocket_dragster'];
+    const cars = demoModels.map((mId, idx) => {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = demoColors[idx];
+      ctx.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      const { root } = buildCarMesh(mId, tex, false);
+      root.rotation.y = -Math.PI / 2; // face +X
+      root.position.set(-8 + idx * 8.5, 0, (idx - 1) * 2.6);
+      scene.add(root);
+      return { root, speed: 0.26 + idx * 0.04 };
+    });
+
+    const onResize = () => {
+      if (!introRenderer) return;
+      const nw = wrap.clientWidth || window.innerWidth;
+      const nh = wrap.clientHeight || window.innerHeight;
+      cam.aspect = nw / nh;
+      cam.updateProjectionMatrix();
+      introRenderer.setSize(nw, nh);
+    };
+    window.addEventListener('resize', onResize);
+    introRenderer._cleanupResize = () => window.removeEventListener('resize', onResize);
+
+    const tick = () => {
+      introRAF = requestAnimationFrame(tick);
+      stripes.forEach((s) => {
+        s.position.x -= 0.35;
+        if (s.position.x < -32) s.position.x += 67.2;
+      });
+      cars.forEach((car) => {
+        car.root.position.x += car.speed;
+        if (car.root.position.x > 22) car.root.position.x = -24;
+      });
+      renderer.render(scene, cam);
+    };
+    tick();
+  }
+
+  function stopIntroScene() {
+    if (introRAF) cancelAnimationFrame(introRAF);
+    introRAF = null;
+    if (introRenderer) {
+      if (introRenderer._cleanupResize) introRenderer._cleanupResize();
+      introRenderer.dispose();
+      introRenderer = null;
+    }
+  }
+
+  // =========================================================================
+  // 6. PLAYER COUNT & NAMES SETUP
+  // =========================================================================
+  function ensurePlayersArray() {
+    while (state.players.length < state.playerCount) {
+      const idx = state.players.length;
+      const canvas = createBlankPaintCanvas();
+      state.players.push({
+        id: idx,
+        name: DEFAULT_NAMES[idx] || `플레이어 ${idx + 1}`,
+        color: PLAYER_COLORS[idx % PLAYER_COLORS.length],
+        carIndex: idx % CAR_SAMPLES.length,
+        paintCanvas: canvas,
+        undoStack: []
+      });
+    }
+    if (state.players.length > state.playerCount) {
+      state.players.length = state.playerCount;
+    }
+  }
+
+  function renderPlayerSetup() {
+    ensurePlayersArray();
+    const countGrid = document.getElementById('player-count-grid');
+    countGrid.innerHTML = '';
+    [2, 3, 4, 5, 6].forEach((n) => {
+      const active = state.playerCount === n;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `py-4 sm:py-5 rounded-2xl border-2 font-display text-2xl sm:text-3xl transition active:scale-95 ${
+        active
+          ? 'bg-gradient-to-b from-amber-300 to-orange-500 text-slate-950 border-yellow-100 shadow-xl scale-105'
+          : 'bg-slate-800/80 hover:bg-slate-700 text-slate-200 border-slate-600'
+      }`;
+      btn.innerHTML = `<div>${n}명</div><div class="text-[11px] font-sans font-bold opacity-80 mt-0.5">${'🏎️'.repeat(Math.min(n, 3))}</div>`;
+      btn.addEventListener('click', () => {
+        sound.playClick();
+        state.playerCount = n;
+        renderPlayerSetup();
+      });
+      countGrid.appendChild(btn);
+    });
+
+    const namesGrid = document.getElementById('player-names-grid');
+    namesGrid.innerHTML = '';
+    state.players.forEach((p, i) => {
+      const card = document.createElement('div');
+      card.className = 'flex items-center gap-2.5 bg-slate-800/90 border border-slate-600 rounded-2xl p-2.5';
+      card.innerHTML = `
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center font-display text-xl text-slate-950 shrink-0" style="background:${p.color}">${i + 1}</div>
+        <input type="text" maxlength="10" value="${p.name}" data-pidx="${i}"
+          class="w-full bg-slate-950/70 border border-slate-700 focus:border-amber-400 outline-none rounded-xl px-3 py-2 text-white font-bold text-sm sm:text-base" />
+      `;
+      const input = card.querySelector('input');
+      input.addEventListener('input', (e) => {
+        state.players[i].name = e.target.value.trim() || `플레이어 ${i + 1}`;
+      });
+      namesGrid.appendChild(card);
+    });
+  }
+
+  // =========================================================================
+  // 7. CAR SELECTION SCREEN (10-SAMPLE CARD ROTATION CAROUSEL)
+  // =========================================================================
+  function renderCarouselScreen() {
+    const p = state.players[state.currentPlayerIdx];
+    state.carouselIndex = p.carIndex || 0;
+
+    const badge = document.getElementById('select-player-badge');
+    badge.textContent = state.currentPlayerIdx + 1;
+    badge.style.background = p.color;
+    document.getElementById('select-player-name').textContent = p.name;
+    document.getElementById('select-step-progress').textContent = `${state.currentPlayerIdx + 1}/${state.players.length}`;
+
+    const stage = document.getElementById('carousel-stage');
+    stage.innerHTML = '';
+
+    CAR_SAMPLES.forEach((car, idx) => {
+      const card = document.createElement('div');
+      card.className = 'carousel-card w-64 sm:w-80 rounded-3xl bg-gradient-to-b from-slate-800 to-slate-900 border-4 border-slate-600 p-4 shadow-2xl cursor-pointer flex flex-col items-center';
+      card.dataset.idx = idx;
+      card.innerHTML = `
+        <div class="w-full flex items-center justify-between mb-1">
+          <span class="px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-200 text-[11px] font-bold">#${idx + 1}</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/50 text-sky-300 text-[11px] font-bold">${car.badge}</span>
+        </div>
+        <div class="w-full h-40 sm:h-48 rounded-2xl bg-gradient-to-b from-slate-200 via-slate-100 to-slate-300 flex items-center justify-center overflow-hidden my-1 border-2 border-white/80">
+          <img src="${sampleThumbnails[car.id]}" alt="${car.name}" class="w-full h-full object-contain pointer-events-none" />
+        </div>
+        <div class="font-display text-xl sm:text-2xl text-white mt-1.5">${car.name}</div>
+        <div class="text-xs text-slate-300 text-center mt-0.5 line-clamp-1">${car.desc}</div>
+      `;
+      card.addEventListener('click', () => {
+        if (state.carouselIndex !== idx) {
+          sound.playClick();
+          state.carouselIndex = idx;
+          updateCarouselPositions();
+        }
+      });
+      stage.appendChild(card);
+    });
+
+    updateCarouselPositions();
+  }
+
+  function updateCarouselPositions() {
+    const cards = document.querySelectorAll('#carousel-stage .carousel-card');
+    const total = CAR_SAMPLES.length;
+    const active = state.carouselIndex;
+
+    cards.forEach((card, idx) => {
+      let diff = idx - active;
+      if (diff > total / 2) diff -= total;
+      if (diff < -total / 2) diff += total;
+
+      const absD = Math.abs(diff);
+      const translateX = diff * 215;
+      const translateZ = -absD * 145;
+      const rotateY = diff * -26;
+      const scale = Math.max(0.62, 1 - absD * 0.14);
+      const opacity = absD > 2 ? 0 : Math.max(0.28, 1 - absD * 0.3);
+
+      card.style.transform = `translate(-50%, -50%) translateX(${translateX}px) translateZ(${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`;
+      card.style.opacity = opacity;
+      card.style.zIndex = 20 - absD;
+      card.style.pointerEvents = absD <= 2 ? 'auto' : 'none';
+      card.style.borderColor = absD === 0 ? '#facc15' : '#475569';
+      card.style.boxShadow = absD === 0 ? '0 0 36px rgba(250, 204, 21, 0.45)' : '0 12px 24px rgba(0,0,0,0.4)';
+    });
+
+    const car = CAR_SAMPLES[active];
+    document.getElementById('selected-car-num').textContent = `#${active + 1} / ${total}`;
+    document.getElementById('selected-car-title').textContent = car.name;
+    document.getElementById('selected-car-desc').textContent = car.desc;
+  }
+
+  // Swipe support for tablet carousel
+  (() => {
+    const area = document.getElementById('carousel-touch-area');
+    let startX = null;
+    area.addEventListener('pointerdown', (e) => { startX = e.clientX; });
+    area.addEventListener('pointerup', (e) => {
+      if (startX === null) return;
+      const dx = e.clientX - startX;
+      startX = null;
+      if (Math.abs(dx) > 45) {
+        sound.playClick();
+        state.carouselIndex = (state.carouselIndex + (dx < 0 ? 1 : -1) + CAR_SAMPLES.length) % CAR_SAMPLES.length;
+        updateCarouselPositions();
+      }
+    });
+  })();
+
+  // =========================================================================
+  // 8. 3D CAR CUSTOMIZATION STUDIO (DIAGONAL QUARTER VIEW + UV PAINT + STICKERS)
+  // =========================================================================
+  let studioRAF = null;
+  let studioRenderer = null;
+  let studioCam = null;
+  let studioCarRoot = null;
+  let studioPaintables = [];
+  let studioTexture = null;
+  let studioCtx = null;
+  let studioAngleY = -0.68; // Diagonal quarter view!
+  let studioAngleX = 0.36;
+  let studioTargetAngleY = -0.68;
+  let studioTargetAngleX = 0.36;
+
+  function initStudioToolUI() {
+    // Palette
+    const pal = document.getElementById('color-palette');
+    pal.innerHTML = '';
+    PALETTE_COLORS.forEach((hex) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `color-swatch w-9 h-9 rounded-full border-2 border-slate-600 transition ${hex === state.color ? 'active' : ''}`;
+      btn.style.background = hex;
+      btn.addEventListener('click', () => {
+        sound.playClick();
+        state.color = hex;
+        if (state.tool === 'eraser' || state.tool === 'sticker') {
+          setStudioTool('pen');
+        }
+        document.querySelectorAll('.color-swatch').forEach((el) => el.classList.remove('active'));
+        btn.classList.add('active');
+      });
+      pal.appendChild(btn);
+    });
+
+    // Stickers
+    const sGrid = document.getElementById('sticker-grid');
+    sGrid.innerHTML = '';
+    STICKERS.forEach((emoji) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `sticker-btn h-11 rounded-xl bg-slate-800 border-2 border-slate-700 text-2xl flex items-center justify-center transition ${emoji === state.sticker ? 'active' : ''}`;
+      btn.textContent = emoji;
+      btn.addEventListener('click', () => {
+        sound.playPop();
+        state.sticker = emoji;
+        document.getElementById('active-sticker-preview').textContent = `선택: ${emoji}`;
+        document.querySelectorAll('.sticker-btn').forEach((el) => el.classList.remove('active'));
+        btn.classList.add('active');
+        setStudioTool('sticker');
+      });
+      sGrid.appendChild(btn);
+    });
+
+    // Tool buttons
+    document.querySelectorAll('#tool-buttons .tool-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sound.playClick();
+        setStudioTool(btn.dataset.tool);
+      });
+    });
+
+    // Brush size
+    const sizeSlider = document.getElementById('brush-size');
+    sizeSlider.addEventListener('input', () => {
+      state.brushSize = Number(sizeSlider.value);
+      document.getElementById('brush-size-val').textContent = state.brushSize;
+    });
+
+    // View angle buttons
+    document.querySelectorAll('.view-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sound.playClick();
+        document.querySelectorAll('.view-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const v = btn.dataset.view;
+        if (v === 'quarter') { studioTargetAngleY = -0.68; studioTargetAngleX = 0.36; }
+        else if (v === 'front') { studioTargetAngleY = 0; studioTargetAngleX = 0.18; }
+        else if (v === 'side') { studioTargetAngleY = -Math.PI / 2; studioTargetAngleX = 0.16; }
+        else if (v === 'back') { studioTargetAngleY = Math.PI; studioTargetAngleX = 0.22; }
+        else if (v === 'top') { studioTargetAngleY = -0.01; studioTargetAngleX = 1.32; }
+      });
+    });
+
+    // Mirror toggle
+    const mirrorBtn = document.getElementById('btn-mirror-toggle');
+    mirrorBtn.addEventListener('click', () => {
+      sound.playClick();
+      state.mirror = !state.mirror;
+      mirrorBtn.textContent = state.mirror ? '🪞 양쪽 대칭 ON' : '🪞 양쪽 대칭 OFF';
+      mirrorBtn.className = state.mirror
+        ? 'px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-400 text-amber-300 text-xs font-bold transition active:scale-95'
+        : 'px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-400 text-xs font-bold transition active:scale-95';
+    });
+  }
+
+  function setStudioTool(toolName) {
+    state.tool = toolName;
+    document.querySelectorAll('#tool-buttons .tool-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tool === toolName);
+    });
+    const hint = document.getElementById('studio-mode-hint');
+    const sizeLabel = document.getElementById('size-label');
+    if (toolName === 'sticker') {
+      hint.textContent = `⭐ 차의 원하는 곳을 터치하면 [${state.sticker}] 스티커가 붙어요!`;
+      sizeLabel.textContent = '크기';
+    } else if (toolName === 'fill') {
+      hint.textContent = '🪣 차를 터치하면 선택한 색으로 전체가 칠해져요!';
+      sizeLabel.textContent = '굵기';
+    } else if (toolName === 'eraser') {
+      hint.textContent = '🧽 지우개로 문지르면 다시 하얀 백지가 돼요!';
+      sizeLabel.textContent = '굵기';
+    } else {
+      hint.textContent = '✏️ 차 표면을 터치해 그리세요! 빈 배경을 드래그하면 차가 돌아가요';
+      sizeLabel.textContent = '굵기';
+    }
+  }
+
+  function pushUndoSnapshot() {
+    const p = state.players[state.currentPlayerIdx];
+    const snap = p.paintCanvas.getContext('2d').getImageData(0, 0, 512, 512);
+    p.undoStack.push(snap);
+    if (p.undoStack.length > 20) p.undoStack.shift();
+  }
+
+  function uvQuadrant(u, v) {
+    if (u >= 0.5 && v >= 0.5) return 'right';
+    if (u >= 0.5 && v < 0.5) return 'left';
+    if (u < 0.5 && v >= 0.5) return 'top';
+    if (u < 0.25 && v < 0.5) return 'front';
+    return 'back';
+  }
+
+  function paintAtUV(uv, prevUV) {
+    const ctx = studioCtx;
+    const W = 512, H = 512;
+    const drawOnPoint = (u, v, pu, pv) => {
+      const x = u * W;
+      const y = (1 - v) * H;
+      const px = pu !== null ? pu * W : x;
+      const py = pv !== null ? (1 - pv) * H : y;
+      const sz = state.brushSize;
+
+      if (state.tool === 'pen' || state.tool === 'eraser') {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = state.tool === 'eraser' ? '#ffffff' : state.color;
+        ctx.lineWidth = sz;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        ctx.restore();
+      } else if (state.tool === 'brush') {
+        // Soft watercolor / paint brush
+        const dist = Math.hypot(x - px, y - py);
+        const steps = Math.max(1, Math.ceil(dist / 3));
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const ix = px + (x - px) * t;
+          const iy = py + (y - py) * t;
+          const grad = ctx.createRadialGradient(ix, iy, sz * 0.1, ix, iy, sz * 0.75);
+          grad.addColorStop(0, state.color);
+          grad.addColorStop(0.65, state.color + 'aa');
+          grad.addColorStop(1, state.color + '00');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(ix, iy, sz * 0.75, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (state.tool === 'spray') {
+        ctx.fillStyle = state.color;
+        const r = sz * 1.15;
+        for (let i = 0; i < 28; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const rad = Math.sqrt(Math.random()) * r;
+          ctx.globalAlpha = 0.45 + Math.random() * 0.5;
+          ctx.fillRect(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad, 2.5, 2.5);
+        }
+        ctx.globalAlpha = 1;
+      } else if (state.tool === 'sticker') {
+        ctx.save();
+        ctx.font = `${Math.round(sz * 2.2)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(state.sticker, x, y);
+        ctx.restore();
+      }
+    };
+
+    const qCurr = uvQuadrant(uv.x, uv.y);
+    const sameQuad = prevUV && uvQuadrant(prevUV.x, prevUV.y) === qCurr;
+    drawOnPoint(uv.x, uv.y, sameQuad ? prevUV.x : null, sameQuad ? prevUV.y : null);
+
+    // Mirror Left <-> Right sides when Mirror is ON
+    if (state.mirror && (qCurr === 'right' || qCurr === 'left')) {
+      const mV = qCurr === 'right' ? uv.y - 0.5 : uv.y + 0.5;
+      const pmV = sameQuad ? (qCurr === 'right' ? prevUV.y - 0.5 : prevUV.y + 0.5) : null;
+      drawOnPoint(uv.x, mV, sameQuad ? prevUV.x : null, pmV);
+    }
+
+    studioTexture.needsUpdate = true;
+  }
+
+  function startStudioForCurrentPlayer() {
+    stopStudioScene();
+    const p = state.players[state.currentPlayerIdx];
+    const car = CAR_SAMPLES[p.carIndex];
+
+    // Header UI
+    const badge = document.getElementById('studio-player-badge');
+    badge.textContent = state.currentPlayerIdx + 1;
+    badge.style.background = p.color;
+    document.getElementById('studio-player-name').textContent = p.name;
+    document.getElementById('studio-car-name').textContent = car.name;
+    document.getElementById('studio-progress').textContent = `${state.currentPlayerIdx + 1}/${state.players.length}`;
+    document.getElementById('btn-studio-done').textContent =
+      state.currentPlayerIdx < state.players.length - 1 ? '다음 가족 차례 →' : '레이싱 출발! 🏁';
+
+    // Reset view to Diagonal Quarter View
+    studioAngleY = studioTargetAngleY = -0.68;
+    studioAngleX = studioTargetAngleX = 0.36;
+    document.querySelectorAll('.view-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === 'quarter'));
+
+    const wrap = document.getElementById('studio-canvas-wrap');
+    wrap.innerHTML = '';
+    const w = wrap.clientWidth || 600;
+    const h = wrap.clientHeight || 420;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    wrap.appendChild(renderer.domElement);
+    studioRenderer = renderer;
+
+    const scene = new THREE.Scene();
+    scene.add(new THREE.AmbientLight(0xffffff, 0.88));
+    const dl1 = new THREE.DirectionalLight(0xffffff, 0.65);
+    dl1.position.set(6, 10, 6);
+    scene.add(dl1);
+    const dl2 = new THREE.DirectionalLight(0xbae6fd, 0.4);
+    dl2.position.set(-7, 6, -6);
+    scene.add(dl2);
+
+    // Turntable pedestal
+    const pedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.75, 2.95, 0.28, 36),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.3 })
+    );
+    pedestal.position.y = -0.14;
+    scene.add(pedestal);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(2.76, 0.05, 8, 48),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.01;
+    scene.add(ring);
+
+    const cam = new THREE.PerspectiveCamera(36, w / h, 0.1, 60);
+    studioCam = cam;
+
+    studioCtx = p.paintCanvas.getContext('2d');
+    studioTexture = new THREE.CanvasTexture(p.paintCanvas);
+    studioTexture.needsUpdate = true;
+
+    const built = buildCarMesh(car.id, studioTexture, true);
+    studioCarRoot = built.root;
+    studioPaintables = built.paintableMeshes;
+    scene.add(studioCarRoot);
+
+    // Pointer interaction (Paint on car OR rotate when dragging background)
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let mode = null; // 'paint' | 'orbit'
+    let lastUV = null;
+    let lastPtr = { x: 0, y: 0 };
+
+    const getHit = (e) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, cam);
+      const hits = raycaster.intersectObjects(studioPaintables, false);
+      return hits.length > 0 ? hits[0] : null;
+    };
+
+    const onDown = (e) => {
+      renderer.domElement.setPointerCapture(e.pointerId);
+      const hit = getHit(e);
+      if (hit && hit.uv) {
+        pushUndoSnapshot();
+        if (state.tool === 'fill') {
+          sound.playPop();
+          studioCtx.fillStyle = state.color;
+          studioCtx.fillRect(0, 0, 512, 512);
+          studioTexture.needsUpdate = true;
+          mode = null;
+          return;
+        }
+        if (state.tool === 'sticker') {
+          sound.playPop();
+          paintAtUV(hit.uv, null);
+          mode = null;
+          return;
+        }
+        mode = 'paint';
+        lastUV = hit.uv.clone();
+        paintAtUV(hit.uv, null);
+      } else {
+        mode = 'orbit';
+        lastPtr = { x: e.clientX, y: e.clientY };
+      }
+    };
+
+    const onMove = (e) => {
+      if (!mode) return;
+      if (mode === 'paint') {
+        const hit = getHit(e);
+        if (hit && hit.uv) {
+          paintAtUV(hit.uv, lastUV);
+          lastUV = hit.uv.clone();
+        } else {
+          lastUV = null;
+        }
+      } else if (mode === 'orbit') {
+        const dx = e.clientX - lastPtr.x;
+        const dy = e.clientY - lastPtr.y;
+        lastPtr = { x: e.clientX, y: e.clientY };
+        studioTargetAngleY -= dx * 0.011;
+        studioTargetAngleX = Math.max(0.1, Math.min(1.38, studioTargetAngleX + dy * 0.009));
+      }
+    };
+
+    const onUp = () => {
+      mode = null;
+      lastUV = null;
+    };
+
+    renderer.domElement.addEventListener('pointerdown', onDown);
+    renderer.domElement.addEventListener('pointermove', onMove);
+    renderer.domElement.addEventListener('pointerup', onUp);
+    renderer.domElement.addEventListener('pointercancel', onUp);
+
+    const onResize = () => {
+      if (!studioRenderer) return;
+      const nw = wrap.clientWidth || 600;
+      const nh = wrap.clientHeight || 420;
+      cam.aspect = nw / nh;
+      cam.updateProjectionMatrix();
+      studioRenderer.setSize(nw, nh);
+    };
+    window.addEventListener('resize', onResize);
+    renderer._cleanupResize = () => window.removeEventListener('resize', onResize);
+
+    const tick = () => {
+      studioRAF = requestAnimationFrame(tick);
+      studioAngleY += (studioTargetAngleY - studioAngleY) * 0.14;
+      studioAngleX += (studioTargetAngleX - studioAngleX) * 0.14;
+      const dist = 7.4;
+      cam.position.set(
+        Math.sin(studioAngleY) * Math.cos(studioAngleX) * dist,
+        Math.sin(studioAngleX) * dist + 0.7,
+        -Math.cos(studioAngleY) * Math.cos(studioAngleX) * dist
+      );
+      cam.lookAt(0, 0.72, 0);
+      renderer.render(scene, cam);
+    };
+    tick();
+  }
+
+  function stopStudioScene() {
+    if (studioRAF) cancelAnimationFrame(studioRAF);
+    studioRAF = null;
+    if (studioTexture) { studioTexture.dispose(); studioTexture = null; }
+    if (studioRenderer) {
+      if (studioRenderer._cleanupResize) studioRenderer._cleanupResize();
+      studioRenderer.dispose();
+      studioRenderer = null;
+    }
+  }
+
+  // =========================================================================
+  // 9. RANDOM MODULAR TILE TRACK GENERATOR (STRAIGHT, LEFT, RIGHT, OVERPASS, TUNNEL)
+  // =========================================================================
+  const TILE_SIZE = 18;
+  const OVERPASS_HEIGHT = 6.2;
+
+  function generateRandomTileTrack() {
+    // 4 diverse track archetypes (breaking out of repetitive Figure-8!)
+    // 0: Grand L-Shape GP Circuit (with elevated sky-bridge overpass + underpass cross-road)
+    // 1: Wide U-Shape Hairpin Circuit (with elevated sky-bridge overpass + neon tunnel)
+    // 2: Winding S-Curve Grand Circuit (organic extrusions + sky-bridge + tunnel)
+    // 3: Asymmetric Crossover Circuit (uneven lobes meeting at an overpass intersection)
+    const archetype = Math.floor(Math.random() * 4);
+    let pts = [];
+    let hasSelfCross = false;
+
+    const addSegment = (x1, z1, x2, z2) => {
+      const dx = Math.sign(x2 - x1);
+      const dz = Math.sign(z2 - z1);
+      let x = x1, z = z1;
+      while (x !== x2 || z !== z2) {
+        pts.push({ x, z });
+        x += dx;
+        z += dz;
+      }
+    };
+
+    if (archetype === 0) {
+      // L-Shape Grand GP Circuit
+      const W = 9 + Math.floor(Math.random() * 3); // 9..11
+      const H = 8 + Math.floor(Math.random() * 3); // 8..10
+      const cutW = 4 + Math.floor(Math.random() * 2);
+      const cutH = 4 + Math.floor(Math.random() * 2);
+      addSegment(0, 0, W, 0);
+      addSegment(W, 0, W, H - cutH);
+      addSegment(W, H - cutH, W - cutW, H - cutH);
+      addSegment(W - cutW, H - cutH, W - cutW, H);
+      addSegment(W - cutW, H, 0, H);
+      addSegment(0, H, 0, 0);
+    } else if (archetype === 1) {
+      // U-Shape Technical Circuit with central bay
+      const W = 10 + Math.floor(Math.random() * 3); // 10..12
+      const H = 8 + Math.floor(Math.random() * 2);  // 8..9
+      const bayL = 3;
+      const bayR = W - 3;
+      const bayD = 4;
+      addSegment(0, 0, bayL, 0);
+      addSegment(bayL, 0, bayL, bayD);
+      addSegment(bayL, bayD, bayR, bayD);
+      addSegment(bayR, bayD, bayR, 0);
+      addSegment(bayR, 0, W, 0);
+      addSegment(W, 0, W, H);
+      addSegment(W, H, 0, H);
+      addSegment(0, H, 0, 0);
+    } else if (archetype === 2) {
+      // Wide Grand Circuit -> heavily sculpted with S-curve extrusions
+      const W = 10 + Math.floor(Math.random() * 3);
+      const H = 7 + Math.floor(Math.random() * 3);
+      addSegment(0, 0, W, 0);
+      addSegment(W, 0, W, H);
+      addSegment(W, H, 0, H);
+      addSegment(0, H, 0, 0);
+    } else {
+      // Asymmetric Crossover Circuit (one huge lobe + one compact technical lobe)
+      hasSelfCross = true;
+      const w1 = 7 + Math.floor(Math.random() * 3); // 7..9
+      const h1 = 6 + Math.floor(Math.random() * 2); // 6..7
+      const w2 = 3 + Math.floor(Math.random() * 2); // 3..4
+      const h2 = 4 + Math.floor(Math.random() * 2); // 4..5
+      addSegment(0, 0, w1, 0);
+      addSegment(w1, 0, w1, h1);
+      addSegment(w1, h1, 0, h1);
+      addSegment(0, h1, 0, 0);
+      addSegment(0, 0, 0, -h2);
+      addSegment(0, -h2, -w2, -h2);
+      addSegment(-w2, -h2, -w2, 0);
+      addSegment(-w2, 0, 0, 0);
+    }
+
+    // Apply random edge extrusions for rich S-bends, chicanes & organic variety
+    const isProtected = (p) => hasSelfCross && Math.abs(p.x) <= 1 && Math.abs(p.z) <= 1;
+    const isOccupied = (x, z) => pts.some((q) => q.x === x && q.z === z);
+    const maxTiles = archetype === 2 ? 64 : 60;
+    const attempts = archetype === 2 ? 70 : 45;
+
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      const i = Math.floor(Math.random() * pts.length);
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      if (isProtected(a) || isProtected(b)) continue;
+
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      if (Math.abs(dx) + Math.abs(dz) !== 1) continue;
+
+      const side = Math.random() < 0.5 ? 1 : -1;
+      const nx = -dz * side;
+      const nz = dx * side;
+      const a2 = { x: a.x + nx, z: a.z + nz };
+      const b2 = { x: b.x + nx, z: b.z + nz };
+
+      if (!isOccupied(a2.x, a2.z) && !isOccupied(b2.x, b2.z) && !isProtected(a2) && !isProtected(b2)) {
+        pts.splice(i + 1, 0, a2, b2);
+        if (pts.length >= maxTiles) break;
+      }
+    }
+
+    // Random 90-degree rotation & optional mirror so every race looks completely fresh!
+    const rot = Math.floor(Math.random() * 4);
+    const flipX = Math.random() < 0.5 ? 1 : -1;
+    pts = pts.map((p) => {
+      let x = p.x * flipX, z = p.z;
+      for (let r = 0; r < rot; r++) {
+        const tx = -z;
+        z = x;
+        x = tx;
+      }
+      return { x, z };
+    });
+
+    // Center grid coordinates around (0, 0)
+    const minGX = Math.min(...pts.map((p) => p.x));
+    const maxGX = Math.max(...pts.map((p) => p.x));
+    const minGZ = Math.min(...pts.map((p) => p.z));
+    const maxGZ = Math.max(...pts.map((p) => p.z));
+    const offX = Math.round((minGX + maxGX) / 2);
+    const offZ = Math.round((minGZ + maxGZ) / 2);
+    pts = pts.map((p) => ({ x: p.x - offX, z: p.z - offZ }));
+
+    const N = pts.length;
+    // Detect self-crossing if archetype 3
+    const crossIndices = [];
+    if (hasSelfCross) {
+      const seen = new Map();
+      pts.forEach((p, idx) => {
+        const key = `${p.x},${p.z}`;
+        if (seen.has(key)) {
+          crossIndices.push(seen.get(key), idx);
+        } else {
+          seen.set(key, idx);
+        }
+      });
+    }
+
+    // Build base tile metadata
+    const tiles = pts.map((p, i) => {
+      const prev = pts[(i - 1 + N) % N];
+      const next = pts[(i + 1) % N];
+      const inDx = p.x - prev.x, inDz = p.z - prev.z;
+      const outDx = next.x - p.x, outDz = next.z - p.z;
+      const cross = inDx * outDz - inDz * outDx;
+      let type = 'STRAIGHT';
+      if (cross > 0) type = 'RIGHT';
+      else if (cross < 0) type = 'LEFT';
+      return {
+        idx: i,
+        gx: p.x,
+        gz: p.z,
+        inDx, inDz, outDx, outDz,
+        type,
+        elevRole: 'ground',
+        feature: 'NORMAL'
+      };
+    });
+
+    // Assign OVERPASS (either at self-crossing OR on a long straightaway as a Sky-Bridge Overpass!)
+    let overpassIdx = -1;
+    if (crossIndices.length >= 2) {
+      tiles[crossIndices[0]].feature = 'UNDERPASS';
+      overpassIdx = crossIndices[1];
+      tiles[overpassIdx].feature = 'OVERPASS';
+      tiles[overpassIdx].elevRole = 'overpass';
+      tiles[(overpassIdx - 1 + N) % N].elevRole = 'ramp_up';
+      tiles[(overpassIdx + 1) % N].elevRole = 'ramp_down';
+    } else {
+      // Find a straight run of >= 3 consecutive straight tiles for a Sky-Bridge Overpass
+      for (let i = 0; i < N; i++) {
+        const a = tiles[i];
+        const b = tiles[(i + 1) % N];
+        const c = tiles[(i + 2) % N];
+        if (a.type === 'STRAIGHT' && b.type === 'STRAIGHT' && c.type === 'STRAIGHT') {
+          overpassIdx = (i + 1) % N;
+          a.elevRole = 'ramp_up';
+          b.elevRole = 'overpass';
+          b.feature = 'OVERPASS';
+          c.elevRole = 'ramp_down';
+          break;
+        }
+      }
+      if (overpassIdx < 0) {
+        overpassIdx = Math.floor(N / 2);
+        tiles[(overpassIdx - 1 + N) % N].elevRole = 'ramp_up';
+        tiles[overpassIdx].elevRole = 'overpass';
+        tiles[overpassIdx].feature = 'OVERPASS';
+        tiles[(overpassIdx + 1) % N].elevRole = 'ramp_down';
+      }
+    }
+
+    // Pick a clean straight ground tile well separated from overpass for START/FINISH
+    let startIdx = -1;
+    for (let k = 0; k < N; k++) {
+      const idx = (overpassIdx + Math.floor(N / 2) + k) % N;
+      const t = tiles[idx];
+      if (t.type === 'STRAIGHT' && t.elevRole === 'ground' && t.feature === 'NORMAL') {
+        startIdx = idx;
+        break;
+      }
+    }
+    if (startIdx < 0) startIdx = (overpassIdx + Math.floor(N / 2)) % N;
+    tiles[startIdx].feature = 'START';
+
+    // Pick a straight ground segment (2 tiles) away from Start & Overpass for TUNNEL
+    let tunnelIdx = -1;
+    for (let k = 0; k < N; k++) {
+      const idx = (startIdx + Math.floor(N / 4) + k) % N;
+      const t = tiles[idx];
+      if (t.type === 'STRAIGHT' && t.elevRole === 'ground' && t.feature === 'NORMAL') {
+        tunnelIdx = idx;
+        break;
+      }
+    }
+    if (tunnelIdx >= 0) {
+      tiles[tunnelIdx].feature = 'TUNNEL';
+      const nextT = tiles[(tunnelIdx + 1) % N];
+      if (nextT.type === 'STRAIGHT' && nextT.elevRole === 'ground' && nextT.feature === 'NORMAL') {
+        nextT.feature = 'TUNNEL';
+      }
+    }
+
+    // Reorder tiles so index 0 is START/FINISH!
+    const orderedTiles = [];
+    for (let k = 0; k < N; k++) {
+      orderedTiles.push(tiles[(startIdx + k) % N]);
+    }
+
+    // Sample dense smooth centerline points across every tile
+    const samples = [];
+    const SAMPLES_PER_TILE = 12;
+
+    orderedTiles.forEach((tile) => {
+      const cx = tile.gx * TILE_SIZE;
+      const cz = tile.gz * TILE_SIZE;
+      const half = TILE_SIZE / 2;
+
+      const ex = cx - tile.inDx * half;
+      const ez = cz - tile.inDz * half;
+      const ox = cx + tile.outDx * half;
+      const oz = cz + tile.outDz * half;
+
+      for (let sIdx = 0; sIdx < SAMPLES_PER_TILE; sIdx++) {
+        const u = sIdx / SAMPLES_PER_TILE;
+        let x, z;
+        if (tile.type === 'STRAIGHT') {
+          x = ex + (ox - ex) * u;
+          z = ez + (oz - ez) * u;
+        } else {
+          const omt = 1 - u;
+          x = omt * omt * ex + 2 * omt * u * cx + u * u * ox;
+          z = omt * omt * ez + 2 * omt * u * cz + u * u * oz;
+        }
+
+        let y = 0;
+        if (tile.elevRole === 'overpass') {
+          y = OVERPASS_HEIGHT;
+        } else if (tile.elevRole === 'ramp_up') {
+          y = OVERPASS_HEIGHT * (0.5 - 0.5 * Math.cos(u * Math.PI));
+        } else if (tile.elevRole === 'ramp_down') {
+          y = OVERPASS_HEIGHT * (0.5 + 0.5 * Math.cos(u * Math.PI));
+        }
+
+        samples.push({ x, y, z, feature: tile.feature, elevRole: tile.elevRole });
+      }
+    });
+
+    // Compute tangents, normals & cumulative arc length
+    let totalLen = 0;
+    const M = samples.length;
+    for (let i = 0; i < M; i++) {
+      const a = samples[i];
+      const b = samples[(i + 1) % M];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dz = b.z - a.z;
+      const segLen = Math.hypot(dx, dy, dz) || 0.001;
+      a.tx = dx / segLen;
+      a.ty = dy / segLen;
+      a.tz = dz / segLen;
+      const hLen = Math.hypot(dx, dz) || 0.001;
+      a.rx = -dz / hLen;
+      a.rz = dx / hLen;
+      a.dist = totalLen;
+      totalLen += segLen;
+    }
+
+    return { tiles: orderedTiles, samples, totalLen, archetype };
+  }
+
+  function sampleTrackAtProgress(track, progress) {
+    // progress in [0, 1] maps to [0, totalLen]
+    const wrapped = ((progress % 1) + 1) % 1;
+    const targetDist = wrapped * track.totalLen;
+    const arr = track.samples;
+    let lo = 0, hi = arr.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (arr[mid].dist <= targetDist) lo = mid;
+      else hi = mid - 1;
+    }
+    const a = arr[lo];
+    const b = arr[(lo + 1) % arr.length];
+    const segLen = (lo === arr.length - 1 ? track.totalLen : b.dist) - a.dist || 0.001;
+    const f = Math.max(0, Math.min(1, (targetDist - a.dist) / segLen));
+
+    return {
+      x: a.x + (b.x - a.x) * f,
+      y: a.y + (b.y - a.y) * f,
+      z: a.z + (b.z - a.z) * f,
+      tx: a.tx + (b.tx - a.tx) * f,
+      ty: a.ty + (b.ty - a.ty) * f,
+      tz: a.tz + (b.tz - a.tz) * f,
+      rx: a.rx + (b.rx - a.rx) * f,
+      rz: a.rz + (b.rz - a.rz) * f,
+      feature: a.feature
+    };
+  }
+
+  // =========================================================================
+  // 10. 3D RACING SCENE & 30-SECOND 100% RANDOM RACE ENGINE
+  // =========================================================================
+  let raceRAF = null;
+  let raceRenderer = null;
+  let raceData = null;
+
+  function buildTrack3D(scene, track) {
+    // Lush green ground plane
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(980, 980),
+      new THREE.MeshStandardMaterial({ color: 0x2e8b57, roughness: 0.95 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.08;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Road Ribbon Geometry (width 11.4 units)
+    const ROAD_HALF = 5.7;
+    const CURB_W = 0.8;
+    const M = track.samples.length;
+
+    const buildRibbon = (innerOff, outerOff, yOff, colorHex) => {
+      const positions = [];
+      const indices = [];
+      for (let i = 0; i <= M; i++) {
+        const s = track.samples[i % M];
+        const x1 = s.x + s.rx * innerOff, z1 = s.z + s.rz * innerOff;
+        const x2 = s.x + s.rx * outerOff, z2 = s.z + s.rz * outerOff;
+        positions.push(x1, s.y + yOff, z1, x2, s.y + yOff, z2);
+      }
+      for (let i = 0; i < M; i++) {
+        const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+        indices.push(a, c, b, b, c, d);
+      }
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.setIndex(indices);
+      geom.computeVertexNormals();
+      const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({
+        color: colorHex,
+        roughness: 0.85,
+        side: THREE.DoubleSide
+      }));
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    };
+
+    // Main asphalt + underside slab for overpass
+    buildRibbon(-ROAD_HALF, ROAD_HALF, 0.08, 0x334155);
+    buildRibbon(-ROAD_HALF - CURB_W, -ROAD_HALF, 0.12, 0xef4444);
+    buildRibbon(ROAD_HALF, ROAD_HALF + CURB_W, 0.12, 0xf8fafc);
+
+    // Dashed white centerlines & Overpass Guardrails + Pillars
+    const dashMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4, metalness: 0.4 });
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.7 });
+
+    for (let i = 0; i < M; i += 2) {
+      const s = track.samples[i];
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 1.35), dashMat);
+      dash.position.set(s.x, s.y + 0.12, s.z);
+      dash.rotation.y = Math.atan2(s.tx, s.tz);
+      scene.add(dash);
+
+      // Overpass safety guardrails + support pillars
+      if (s.y > 0.6) {
+        [-ROAD_HALF - 0.5, ROAD_HALF + 0.5].forEach((sideOff) => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.1, 2.2), railMat);
+          post.position.set(s.x + s.rx * sideOff, s.y + 0.6, s.z + s.rz * sideOff);
+          post.rotation.y = Math.atan2(s.tx, s.tz);
+          scene.add(post);
+        });
+        if (i % 6 === 0 && s.feature !== 'OVERPASS') {
+          [-ROAD_HALF + 0.5, ROAD_HALF - 0.5].forEach((sideOff) => {
+            const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, s.y, 10), pillarMat);
+            pil.position.set(s.x + s.rx * sideOff, s.y / 2, s.z + s.rz * sideOff);
+            scene.add(pil);
+          });
+        }
+      }
+    }
+
+    // START / FINISH CHECKERED GATE at sample 0
+    const s0 = track.samples[0];
+    const gateGroup = new THREE.Group();
+    gateGroup.position.set(s0.x, s0.y, s0.z);
+    gateGroup.rotation.y = Math.atan2(s0.tx, s0.tz);
+
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+    const leftPole = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 8.5, 12), poleMat);
+    leftPole.position.set(-ROAD_HALF - 0.7, 4.25, 0);
+    const rightPole = leftPole.clone();
+    rightPole.position.x = ROAD_HALF + 0.7;
+
+    // Checkered banner texture
+    const bCanvas = document.createElement('canvas');
+    bCanvas.width = 512; bCanvas.height = 128;
+    const bCtx = bCanvas.getContext('2d');
+    for (let y = 0; y < 4; y++) {
+      for (let x = 0; x < 16; x++) {
+        bCtx.fillStyle = (x + y) % 2 === 0 ? '#111827' : '#ffffff';
+        bCtx.fillRect(x * 32, y * 32, 32, 32);
+      }
+    }
+    bCtx.fillStyle = 'rgba(250, 204, 21, 0.92)';
+    bCtx.fillRect(110, 22, 292, 84);
+    bCtx.fillStyle = '#0f172a';
+    bCtx.font = '900 44px sans-serif';
+    bCtx.textAlign = 'center';
+    bCtx.textBaseline = 'middle';
+    bCtx.fillText('ROY RACING', 256, 66);
+
+    const banner = new THREE.Mesh(
+      new THREE.BoxGeometry((ROAD_HALF + 0.9) * 2, 2.3, 0.65),
+      new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(bCanvas), roughness: 0.4 })
+    );
+    banner.position.set(0, 7.6, 0);
+
+    // Checkered finish strip on road
+    const strip = new THREE.Mesh(
+      new THREE.PlaneGeometry(ROAD_HALF * 2, 2.4),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bCanvas) })
+    );
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.y = 0.14;
+
+    gateGroup.add(leftPole, rightPole, banner, strip);
+    scene.add(gateGroup);
+
+    // TUNNEL STRUCTURE on TUNNEL tiles!
+    const tunnelOuterMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85, side: THREE.DoubleSide });
+    const tunnelNeonMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    track.samples.forEach((s, idx) => {
+      if (s.feature === 'TUNNEL' && idx % 2 === 0) {
+        const archGroup = new THREE.Group();
+        archGroup.position.set(s.x, s.y, s.z);
+        archGroup.rotation.y = Math.atan2(s.tx, s.tz);
+
+        const arch = new THREE.Mesh(
+          new THREE.CylinderGeometry(ROAD_HALF + 1.2, ROAD_HALF + 1.2, 3.6, 16, 1, true, 0, Math.PI),
+          tunnelOuterMat
+        );
+        arch.rotation.z = Math.PI / 2;
+        arch.rotation.y = Math.PI / 2;
+        archGroup.add(arch);
+
+        // Glowing neon ring inside tunnel
+        if (idx % 4 === 0) {
+          const neon = new THREE.Mesh(
+            new THREE.TorusGeometry(ROAD_HALF + 0.85, 0.16, 8, 24, Math.PI),
+            tunnelNeonMat
+          );
+          archGroup.add(neon);
+        }
+        scene.add(archGroup);
+      }
+    });
+
+    // Cheerful low-poly trees scattered safely away from track tiles
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+    const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8 });
+    const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.8 });
+
+    const tileSet = new Set(track.tiles.map((t) => `${t.gx},${t.gz}`));
+    for (let gx = -13; gx <= 13; gx++) {
+      for (let gz = -13; gz <= 13; gz++) {
+        if (tileSet.has(`${gx},${gz}`)) continue;
+        if (Math.random() > 0.34) continue;
+        const tx = gx * TILE_SIZE + (Math.random() - 0.5) * 9;
+        const tz = gz * TILE_SIZE + (Math.random() - 0.5) * 9;
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 2.2, 7), trunkMat);
+        trunk.position.y = 1.1;
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(2.3, 4.8, 7), Math.random() < 0.5 ? leafMat1 : leafMat2);
+        crown.position.y = 4.2;
+        tree.add(trunk, crown);
+        tree.position.set(tx, 0, tz);
+        scene.add(tree);
+      }
+    }
+  }
+
+  function createNameSprite(text, bgHex) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 76;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.strokeStyle = bgHex;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(10, 10, 236, 56, 28);
+    } else {
+      ctx.rect(10, 10, 236, 56);
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 32px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 128, 39);
+
+    const tex = new THREE.CanvasTexture(c);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+    sprite.scale.set(4.2, 1.25, 1);
+    return sprite;
+  }
+
+  let lastRaceReplay = null;
+
+  // Generate a fierce, back-and-forth overtaking race plan (100% random winner!)
+  // Deterministic given (tSec) so Replay reproduces the exact same dramatic race!
+  function generateRacePlan(players, track) {
+    // 100% random finishing order (Fisher-Yates shuffle)
+    const order = players.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+
+    // 20% slower speed (~14.6 u/s) on ~2x longer track
+    const TARGET_SPEED = 14.6;
+    const duration = Math.max(46, Math.round((track.totalLen / TARGET_SPEED) * 10) / 10);
+
+    const n = players.length;
+    const numCheckpoints = 8;
+    const cpTimes = [0];
+    for (let k = 1; k <= numCheckpoints; k++) {
+      cpTimes.push((k / (numCheckpoints + 1)) * duration);
+    }
+    cpTimes.push(duration);
+
+    // Build randomized battle ranks so overtakes happen naturally throughout the race
+    const cpOrders = [];
+    let prevLeader = -1;
+    for (let k = 1; k <= numCheckpoints; k++) {
+      const perm = players.map((_, i) => i);
+      for (let i = perm.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [perm[i], perm[j]] = [perm[j], perm[i]];
+      }
+      if (n >= 2 && perm[0] === prevLeader) {
+        const swapIdx = 1 + Math.floor(Math.random() * (n - 1));
+        [perm[0], perm[swapIdx]] = [perm[swapIdx], perm[0]];
+      }
+      prevLeader = perm[0];
+      cpOrders.push(perm);
+    }
+
+    // Pre-schedule only 2~3 rare turbo boost moments across the whole race
+    // (overtakes happen naturally without needing boosters!)
+    const boostWindows = players.map(() => []);
+    const totalBoosts = Math.min(3, Math.max(2, n));
+    for (let b = 0; b < totalBoosts; b++) {
+      const targetIdx = Math.floor(Math.random() * n);
+      const bStart = duration * (0.18 + b * 0.26 + Math.random() * 0.08);
+      boostWindows[targetIdx].push({ start: bStart, end: bStart + 2.1 });
+    }
+
+    const finishTimes = players.map((_, idx) => {
+      const finishRank = order.indexOf(idx);
+      return duration + finishRank * (0.36 + Math.random() * 0.24);
+    });
+
+    const racerCurves = players.map((p, idx) => {
+      const finishRank = order.indexOf(idx);
+      const finishTime = finishTimes[idx];
+
+      // Tight pack radius + high minimum speed limit (0.84x..1.16x) for smooth, believable racing!
+      const pts = [{ t: 0, p: 0 }];
+      const baseSeg = 1 / (numCheckpoints + 1);
+      for (let k = 1; k <= numCheckpoints; k++) {
+        const baseU = cpTimes[k] / duration;
+        const rankAtCp = cpOrders[k - 1].indexOf(idx);
+        const packRadius = k >= numCheckpoints - 1 ? 0.0085 : 0.0115;
+        const rankOffset = n === 1
+          ? 0
+          : packRadius * (1 - (2 * rankAtCp) / (n - 1));
+        const jitter = (Math.random() - 0.5) * 0.002;
+        const desiredP = Math.max(0.02, Math.min(0.97, baseU + rankOffset + jitter));
+        const prevP = pts[pts.length - 1].p;
+        // High minimum speed floor (84% of base speed) & smooth max speed cap (116%)
+        const minP = prevP + baseSeg * 0.84;
+        const maxP = prevP + baseSeg * 1.16;
+        pts.push({ t: cpTimes[k], p: Math.max(minP, Math.min(maxP, desiredP)) });
+      }
+      pts.push({ t: finishTime, p: 1.0 });
+      pts.push({ t: finishTime + 6.0, p: 1.0 + 6.0 / duration });
+
+      const laneSpread = Math.min(7.6, (n - 1) * 2.1);
+      const baseLane = n === 1 ? 0 : -laneSpread / 2 + (idx / (n - 1)) * laneSpread;
+
+      return {
+        playerId: p.id,
+        finishRank,
+        finishTime,
+        baseLane,
+        lanePhase: Math.random() * Math.PI * 2,
+        boostWindows: boostWindows[idx],
+        pts
+      };
+    });
+
+    return { duration, order, racerCurves };
+  }
+
+  // Smooth cubic Hermite evaluation with tight speed-limit clamping (no jerky slowdowns!)
+  function evalRacerCurve(curve, tSec) {
+    const pts = curve.pts;
+    if (tSec <= 0) return { progress: 0, isBoosting: false };
+    let seg = pts.length - 2;
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (tSec < pts[i + 1].t) { seg = i; break; }
+    }
+    const p0 = pts[Math.max(0, seg - 1)];
+    const p1 = pts[seg];
+    const p2 = pts[seg + 1];
+    const p3 = pts[Math.min(pts.length - 1, seg + 2)];
+
+    const dt = p2.t - p1.t || 0.001;
+    const u = Math.max(0, Math.min(1, (tSec - p1.t) / dt));
+
+    const d1 = (p2.p - p1.p) / dt;
+    const dPrev = seg > 0 ? (p1.p - p0.p) / (p1.t - p0.t || 0.001) : d1;
+    const dNext = seg < pts.length - 2 ? (p3.p - p2.p) / (p3.t - p2.t || 0.001) : d1;
+    // Clamp slopes tightly around d1 (0.85x..1.15x) so speed stays silky smooth!
+    const m1 = Math.max(d1 * 0.85, Math.min(d1 * 1.15, (dPrev + d1) * 0.5)) * dt;
+    const m2 = Math.max(d1 * 0.85, Math.min(d1 * 1.15, (d1 + dNext) * 0.5)) * dt;
+
+    const u2 = u * u, u3 = u2 * u;
+    const h00 = 2 * u3 - 3 * u2 + 1;
+    const h10 = u3 - 2 * u2 + u;
+    const h01 = -2 * u3 + 3 * u2;
+    const h11 = u3 - u2;
+    const progress = h00 * p1.p + h10 * m1 + h01 * p2.p + h11 * m2;
+
+    const isBoosting = (curve.boostWindows || []).some((bw) => tSec >= bw.start && tSec <= bw.end) && progress < 0.99;
+    return { progress: Math.max(0, progress), isBoosting };
+  }
+
+  function startRace(replayPayload = null) {
+    stopRaceScene();
+    sound.init();
+    sound.stopBGM();
+
+    const isReplay = Boolean(replayPayload);
+    const replayBar = document.getElementById('replay-controls');
+    if (isReplay) {
+      replayBar.classList.remove('hidden');
+      replayBar.classList.add('flex');
+    } else {
+      replayBar.classList.add('hidden');
+      replayBar.classList.remove('flex');
+    }
+
+    const wrap = document.getElementById('race-canvas-wrap');
+    wrap.innerHTML = '';
+    const w = wrap.clientWidth || window.innerWidth;
+    const h = wrap.clientHeight || window.innerHeight;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    wrap.appendChild(renderer.domElement);
+    raceRenderer = renderer;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x7dd3fc);
+    scene.fog = new THREE.Fog(0x7dd3fc, 150, 520);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+    const sun = new THREE.DirectionalLight(0xfffbeb, 0.95);
+    sun.position.set(70, 110, 55);
+    sun.castShadow = true;
+    scene.add(sun);
+
+    const cam = new THREE.PerspectiveCamera(50, w / h, 0.5, 760);
+
+    // 1. Track & Race Plan (reuse recorded ones in Replay mode!)
+    const track = isReplay ? replayPayload.track : generateRandomTileTrack();
+    buildTrack3D(scene, track);
+
+    const racePlan = isReplay ? replayPayload.racePlan : generateRacePlan(state.players, track);
+    const RACE_DURATION = racePlan.duration;
+
+    // 2. Spawn every player's customized 3D car!
+    const racers = state.players.map((p, idx) => {
+      const curve = racePlan.racerCurves[idx];
+      const carTex = new THREE.CanvasTexture(p.paintCanvas);
+      carTex.needsUpdate = true;
+      const { root } = buildCarMesh(CAR_SAMPLES[p.carIndex].id, carTex, false);
+      root.scale.setScalar(0.82);
+
+      // Floating Name Tag
+      const tag = createNameSprite(p.name, p.color);
+      tag.position.set(0, 3.1, 0);
+      root.add(tag);
+
+      // Boost flame cone at back
+      const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.45, 1.8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.9 })
+      );
+      flame.rotation.x = Math.PI / 2;
+      flame.position.set(0, 0.55, 2.5);
+      flame.visible = false;
+      root.add(flame);
+
+      scene.add(root);
+
+      return {
+        player: p,
+        curve,
+        finishRank: curve.finishRank,
+        finishTime: curve.finishTime,
+        baseLane: curve.baseLane,
+        lanePhase: curve.lanePhase,
+        root,
+        flame,
+        progress: 0,
+        finished: false,
+        isBoosting: false
+      };
+    });
+
+    // Save replay data for this race
+    if (!isReplay) {
+      const finalOrder = [...racers].sort((a, b) => a.finishRank - b.finishRank);
+      lastRaceReplay = { track, racePlan, finalOrder };
+    }
+
+    // Compute track bounding box for minimap & aerial camera
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    track.samples.forEach((s) => {
+      if (s.x < minX) minX = s.x;
+      if (s.x > maxX) maxX = s.x;
+      if (s.z < minZ) minZ = s.z;
+      if (s.z > maxZ) maxZ = s.z;
+    });
+    const centerX = (minX + maxX) / 2;
+    const centerZ = (minZ + maxZ) / 2;
+    const span = Math.max(maxX - minX, maxZ - minZ, 60);
+
+    // Helper: position cars at progress
+    const placeRacer = (r, tSec) => {
+      const sample = sampleTrackAtProgress(track, r.progress);
+      // Dynamic overtaking weave across lanes
+      const laneWiggle = Math.sin(tSec * 1.35 + r.lanePhase) * 0.95;
+      const off = Math.max(-4.3, Math.min(4.3, r.baseLane + laneWiggle));
+      r.root.position.set(
+        sample.x + sample.rx * off,
+        sample.y + 0.14,
+        sample.z + sample.rz * off
+      );
+      const lookTarget = new THREE.Vector3(
+        r.root.position.x - sample.tx * 5,
+        r.root.position.y - sample.ty * 5,
+        r.root.position.z - sample.tz * 5
+      );
+      r.root.lookAt(lookTarget);
+      r.flame.visible = r.isBoosting;
+      if (r.flame.visible) {
+        r.flame.scale.setScalar(0.85 + Math.random() * 0.5);
+      }
+    };
+
+    racers.forEach((r) => placeRacer(r, 0));
+
+    // Minimap drawing
+    const mmCanvas = document.getElementById('minimap-canvas');
+    const mmCtx = mmCanvas.getContext('2d');
+    const drawMinimap = () => {
+      const mw = mmCanvas.width, mh = mmCanvas.height;
+      mmCtx.clearRect(0, 0, mw, mh);
+      const pad = 14;
+      const scale = (mw - pad * 2) / span;
+      const mapX = (x) => pad + (x - minX) * scale;
+      const mapZ = (z) => pad + (z - minZ) * scale;
+
+      mmCtx.strokeStyle = '#64748b';
+      mmCtx.lineWidth = 5;
+      mmCtx.beginPath();
+      track.samples.forEach((s, i) => {
+        if (i === 0) mmCtx.moveTo(mapX(s.x), mapZ(s.z));
+        else mmCtx.lineTo(mapX(s.x), mapZ(s.z));
+      });
+      mmCtx.closePath();
+      mmCtx.stroke();
+
+      const s0 = track.samples[0];
+      mmCtx.fillStyle = '#facc15';
+      mmCtx.fillRect(mapX(s0.x) - 4, mapZ(s0.z) - 4, 8, 8);
+
+      racers.forEach((r) => {
+        const sp = sampleTrackAtProgress(track, r.progress);
+        mmCtx.fillStyle = r.player.color;
+        mmCtx.beginPath();
+        mmCtx.arc(mapX(sp.x), mapZ(sp.z), 4.2, 0, Math.PI * 2);
+        mmCtx.fill();
+        mmCtx.strokeStyle = '#0f172a';
+        mmCtx.lineWidth = 1.5;
+        mmCtx.stroke();
+      });
+    };
+
+    // Live Standings UI
+    const standingsEl = document.getElementById('live-standings');
+    const updateStandings = () => {
+      const sorted = [...racers].sort((a, b) => b.progress - a.progress);
+      standingsEl.innerHTML = sorted.map((r, rank) => {
+        const medal = rank === 0 ? '🥇' : rank === 1 ? '🥈' : rank === 2 ? '🥉' : `${rank + 1}`;
+        const focused = state.focusPlayerId === r.player.id;
+        return `
+          <button type="button" data-focus="${r.player.id}"
+            class="w-full flex items-center justify-between gap-2 px-2 py-1 rounded-xl text-xs font-bold transition ${
+              focused ? 'bg-amber-400/25 border border-amber-400' : 'bg-slate-900/70 hover:bg-slate-800 border border-transparent'
+            }">
+            <span class="flex items-center gap-1.5 truncate">
+              <span class="w-5 text-center">${medal}</span>
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${r.player.color}"></span>
+              <span class="text-white truncate">${r.player.name}</span>
+            </span>
+            <span class="text-slate-400 text-[10px]">${Math.min(100, Math.floor(r.progress * 100))}%</span>
+          </button>
+        `;
+      }).join('');
+      standingsEl.querySelectorAll('button[data-focus]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pid = Number(btn.dataset.focus);
+          state.focusPlayerId = state.focusPlayerId === pid ? null : pid;
+          if (state.focusPlayerId !== null) {
+            state.cameraMode = 'leader';
+            syncCameraButtons();
+          }
+        });
+      });
+    };
+
+    // Phases: 'preview' (Aerial Track Showcase) -> 'countdown' (3-2-1-GO) -> 'racing' -> 'done'
+    const banner = document.getElementById('race-banner');
+    const bannerText = document.getElementById('race-banner-text');
+    let phase = isReplay ? 'racing' : 'preview';
+    const previewStartPerf = performance.now();
+    const PREVIEW_DURATION = 3.5; // 3.5s aerial overview before 3-2-1-GO!
+    let raceStartPerf = performance.now();
+    let standingsTick = 0;
+    let currentLeaderId = null;
+    let lastLeadBannerTime = -10;
+
+    const startSample = track.samples[0];
+    let camPos = isReplay
+      ? new THREE.Vector3(startSample.x - startSample.tx * 20, startSample.y + 12, startSample.z - startSample.tz * 20)
+      : new THREE.Vector3(centerX, span * 0.96, centerZ + span * 0.56);
+    let camLook = isReplay
+      ? new THREE.Vector3(startSample.x, startSample.y + 1.5, startSample.z)
+      : new THREE.Vector3(centerX, 0, centerZ);
+
+    const showBanner = (txt, sizeAndColorCls = 'text-7xl sm:text-9xl text-yellow-300') => {
+      bannerText.textContent = txt;
+      bannerText.className = `font-display ${sizeAndColorCls} drop-shadow-[0_10px_25px_rgba(0,0,0,0.85)] text-center px-4`;
+      banner.classList.remove('opacity-0');
+    };
+
+    const cdTimers = [];
+    const schedule = (fn, ms) => { const id = setTimeout(fn, ms); cdTimers.push(id); };
+
+    if (isReplay) {
+      showBanner('🎬 REPLAY!', 'text-5xl sm:text-7xl text-sky-300');
+      sound.playZoomWhoosh();
+      sound.startBGM('race');
+      sound.startContinuousEngine();
+      schedule(() => { banner.classList.add('opacity-0'); }, 1100);
+    } else {
+      // Phase 1: Aerial Track Preview (3.5s) -> then 3, 2, 1, GO!
+      showBanner('🚁 오늘의 랜덤 트랙!', 'text-4xl sm:text-6xl text-sky-200');
+      sound.playZoomWhoosh();
+
+      const cdStartMs = PREVIEW_DURATION * 1000;
+      schedule(() => {
+        phase = 'countdown';
+        sound.playEngineRev();
+        showBanner('3', 'text-7xl sm:text-9xl text-rose-400');
+        sound.playCountdown(false);
+      }, cdStartMs);
+
+      schedule(() => { showBanner('2', 'text-7xl sm:text-9xl text-amber-300'); sound.playCountdown(false); }, cdStartMs + 850);
+      schedule(() => { showBanner('1', 'text-7xl sm:text-9xl text-emerald-300'); sound.playCountdown(false); }, cdStartMs + 1700);
+      schedule(() => {
+        showBanner('GO!!', 'text-7xl sm:text-9xl text-yellow-300');
+        sound.playCountdown(true);
+        sound.playZoomWhoosh();
+        sound.startBGM('race');
+        sound.startContinuousEngine();
+        phase = 'racing';
+        raceStartPerf = performance.now();
+      }, cdStartMs + 2550);
+      schedule(() => { banner.classList.add('opacity-0'); }, cdStartMs + 3250);
+    }
+
+    const onResize = () => {
+      if (!raceRenderer) return;
+      const nw = wrap.clientWidth || window.innerWidth;
+      const nh = wrap.clientHeight || window.innerHeight;
+      cam.aspect = nw / nh;
+      cam.updateProjectionMatrix();
+      raceRenderer.setSize(nw, nh);
+    };
+    window.addEventListener('resize', onResize);
+
+    raceData = {
+      racers,
+      cleanup: () => {
+        cdTimers.forEach(clearTimeout);
+        window.removeEventListener('resize', onResize);
+        sound.stopContinuousEngine();
+      }
+    };
+
+    let tickerTimer = null;
+    const showBoostTicker = (msg) => {
+      const el = document.getElementById('boost-ticker');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'scale-90');
+      clearTimeout(tickerTimer);
+      tickerTimer = setTimeout(() => el.classList.add('opacity-0', 'scale-90'), 1750);
+    };
+
+    const tick = (now) => {
+      raceRAF = requestAnimationFrame(tick);
+
+      let elapsed = 0;
+      if (phase === 'racing') {
+        elapsed = (now - raceStartPerf) / 1000;
+        document.getElementById('race-timer').innerHTML = `${elapsed.toFixed(1)}<span class="text-lg text-amber-300">s</span>`;
+
+        let winnerCrossed = null;
+        let maxProg = 0;
+        let leaderNow = racers[0];
+
+        racers.forEach((r) => {
+          const evalRes = evalRacerCurve(r.curve, elapsed);
+          r.progress = evalRes.progress;
+          r.isBoosting = evalRes.isBoosting;
+
+          if (r.progress > maxProg) {
+            maxProg = r.progress;
+            leaderNow = r;
+          }
+
+          if (!r.finished && r.progress >= 1.0) {
+            r.finished = true;
+            if (!winnerCrossed && r.finishRank === 0) winnerCrossed = r;
+          }
+          placeRacer(r, elapsed);
+        });
+
+        // Announce fierce lead changes!
+        if (elapsed > 2.0 && leaderNow && leaderNow.player.id !== currentLeaderId) {
+          if (currentLeaderId !== null && elapsed - lastLeadBannerTime > 2.2) {
+            lastLeadBannerTime = elapsed;
+            sound.playZoomWhoosh();
+            showBoostTicker(`🔥 ${leaderNow.player.name} 1위 역전!!`);
+          }
+          currentLeaderId = leaderNow.player.id;
+        }
+
+        document.getElementById('race-progress-pct').textContent = `${Math.min(100, Math.floor(maxProg * 100))}%`;
+        sound.updateEnginePitch(0.48 + Math.sin(elapsed * 1.6) * 0.22);
+
+        if (standingsTick++ % 8 === 0) updateStandings();
+
+        if (winnerCrossed) {
+          phase = 'done';
+          sound.stopContinuousEngine();
+          sound.stopBGM();
+          sound.playFanfare();
+          const finalOrder = [...racers].sort((a, b) => a.finishRank - b.finishRank);
+          setTimeout(() => showWinnerScreen(finalOrder), 450);
+        }
+      } else {
+        document.getElementById('race-timer').innerHTML = `0.0<span class="text-lg text-amber-300">s</span>`;
+        document.getElementById('race-progress-pct').textContent = `0%`;
+        if (standingsTick++ % 15 === 0) updateStandings();
+      }
+
+      // Camera positioning
+      let desiredPos, desiredLook;
+      if (phase === 'preview') {
+        // Dramatic sweeping aerial tour of the entire track!
+        const pt = Math.min(1, (now - previewStartPerf) / (PREVIEW_DURATION * 1000));
+        const orbitAng = -0.35 + pt * 0.85;
+        const radius = span * 0.54;
+        desiredPos = new THREE.Vector3(
+          centerX + Math.sin(orbitAng) * radius,
+          span * 0.88,
+          centerZ + Math.cos(orbitAng) * radius
+        );
+        desiredLook = new THREE.Vector3(centerX, 0, centerZ);
+      } else if (phase === 'countdown') {
+        // Swoop smoothly down behind the starting grid cars!
+        desiredPos = new THREE.Vector3(
+          startSample.x - startSample.tx * 18,
+          startSample.y + 9.5,
+          startSample.z - startSample.tz * 18
+        );
+        desiredLook = new THREE.Vector3(startSample.x + startSample.tx * 5, startSample.y + 1.4, startSample.z + startSample.tz * 5);
+      } else {
+        const sorted = [...racers].sort((a, b) => b.progress - a.progress);
+        const targetRacer = (state.focusPlayerId !== null
+          ? racers.find((r) => r.player.id === state.focusPlayerId)
+          : null) || sorted[0];
+        const sp = sampleTrackAtProgress(track, targetRacer.progress);
+
+        if (state.cameraMode === 'aerial') {
+          desiredPos = new THREE.Vector3(centerX, span * 0.92, centerZ + span * 0.5);
+          desiredLook = new THREE.Vector3(centerX, 0, centerZ);
+        } else if (state.cameraMode === 'leader') {
+          desiredPos = new THREE.Vector3(
+            sp.x - sp.tx * 16,
+            sp.y + 8.5,
+            sp.z - sp.tz * 16
+          );
+          desiredLook = new THREE.Vector3(sp.x + sp.tx * 6, sp.y + 1.4, sp.z + sp.tz * 6);
+        } else {
+          // Dynamic cinematic camera
+          const cycle = Math.floor(elapsed / 8.5) % 3;
+          if (cycle === 0) {
+            desiredPos = new THREE.Vector3(sp.x - sp.tx * 17 + sp.rx * 5, sp.y + 9.5, sp.z - sp.tz * 17 + sp.rz * 5);
+          } else if (cycle === 1) {
+            desiredPos = new THREE.Vector3(sp.x + sp.tx * 13 + sp.rx * 12, sp.y + 8.5, sp.z + sp.tz * 13 + sp.rz * 12);
+          } else {
+            desiredPos = new THREE.Vector3(sp.x - sp.tx * 21, sp.y + 14.5, sp.z - sp.tz * 21);
+          }
+          desiredLook = new THREE.Vector3(sp.x + sp.tx * 4, sp.y + 1.2, sp.z + sp.tz * 4);
+        }
+      }
+
+      const lerpAlpha = phase === 'countdown' ? 0.085 : 0.065;
+      camPos.lerp(desiredPos, lerpAlpha);
+      camLook.lerp(desiredLook, 0.1);
+      cam.position.copy(camPos);
+      cam.lookAt(camLook);
+
+      drawMinimap();
+      renderer.render(scene, cam);
+    };
+
+    tick(performance.now());
+  }
+
+  function stopRaceScene() {
+    if (raceRAF) cancelAnimationFrame(raceRAF);
+    raceRAF = null;
+    if (raceData && raceData.cleanup) raceData.cleanup();
+    raceData = null;
+    if (raceRenderer) {
+      raceRenderer.dispose();
+      raceRenderer = null;
+    }
+  }
+
+  function syncCameraButtons() {
+    document.querySelectorAll('.cam-btn').forEach((btn) => {
+      const active = btn.dataset.cam === state.cameraMode;
+      btn.className = active
+        ? 'cam-btn px-3 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition active:scale-95'
+        : 'cam-btn px-3 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs sm:text-sm transition active:scale-95';
+    });
+  }
+
+  // =========================================================================
+  // 11. WINNER PODIUM CELEBRATION SCREEN (3D PODIUM + CONFETTI + REPLAY)
+  // =========================================================================
+  let winnerRAF = null;
+  let winnerRenderer = null;
+  let confettiTimer = null;
+
+  function showWinnerScreen(finalOrder) {
+    const winner = finalOrder[0].player;
+    document.getElementById('winner-name').textContent = winner.name;
+
+    const listEl = document.getElementById('final-rankings');
+    listEl.innerHTML = finalOrder.map((r, i) => {
+      const medal = i === 0 ? '🥇 1위' : i === 1 ? '🥈 2위' : i === 2 ? '🥉 3위' : `${i + 1}위`;
+      return `
+        <div class="flex items-center gap-2 px-3 py-2 rounded-2xl ${i === 0 ? 'bg-amber-400/20 border-2 border-amber-400' : 'bg-slate-800/80 border border-slate-700'}">
+          <span class="font-bold text-xs sm:text-sm ${i === 0 ? 'text-amber-300' : 'text-slate-300'}">${medal}</span>
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${r.player.color}"></span>
+          <span class="font-bold text-white text-sm truncate">${r.player.name}</span>
+        </div>
+      `;
+    }).join('');
+
+    document.getElementById('screen-winner').classList.add('active');
+    startWinnerPodiumShowcase(finalOrder);
+
+    // Burst Confetti!
+    if (typeof confetti === 'function') {
+      const fire = () => {
+        confetti({ particleCount: 70, spread: 75, origin: { x: 0.2, y: 0.65 } });
+        confetti({ particleCount: 70, spread: 75, origin: { x: 0.8, y: 0.65 } });
+      };
+      fire();
+      confettiTimer = setInterval(fire, 1700);
+      setTimeout(() => { clearInterval(confettiTimer); confettiTimer = null; }, 7500);
+    }
+  }
+
+  function createPodiumNumberTexture(numStr, bgHex, txtHex) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, 116, 116);
+    ctx.fillStyle = txtHex;
+    ctx.font = '900 72px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(numStr, 64, 68);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function startWinnerPodiumShowcase(finalOrder) {
+    disposeWinnerCanvas();
+    const wrap = document.getElementById('winner-canvas-wrap');
+    wrap.innerHTML = '';
+    const w = wrap.clientWidth || 540;
+    const h = wrap.clientHeight || 240;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    wrap.appendChild(renderer.domElement);
+    winnerRenderer = renderer;
+
+    const scene = new THREE.Scene();
+    scene.add(new THREE.AmbientLight(0xffffff, 0.88));
+    const dl = new THREE.DirectionalLight(0xfef08a, 1.0);
+    dl.position.set(6, 12, 8);
+    scene.add(dl);
+    const rim = new THREE.DirectionalLight(0x38bdf8, 0.45);
+    rim.position.set(-8, 6, -5);
+    scene.add(rim);
+
+    const cam = new THREE.PerspectiveCamera(36, w / h, 0.1, 60);
+    cam.position.set(0, 4.4, 11.2);
+    cam.lookAt(0, 1.7, 0);
+
+    // Stage floor
+    const floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(6.8, 7.2, 0.3, 40),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.25 })
+    );
+    floor.position.y = -0.15;
+    scene.add(floor);
+
+    // Podium layout: [rankIndex, x, height, bgHex, textHex, label]
+    const slots = [
+      { rank: 0, x: 0,    h: 1.75, bg: '#eab308', txt: '#0f172a', medal: '🥇' },
+      { rank: 1, x: -3.2, h: 1.18, bg: '#94a3b8', txt: '#0f172a', medal: '🥈' },
+      { rank: 2, x: 3.2,  h: 0.82, bg: '#c2410c', txt: '#ffffff', medal: '🥉' }
+    ];
+
+    const podiumCars = [];
+    slots.forEach((slot) => {
+      if (!finalOrder[slot.rank]) return;
+      const p = finalOrder[slot.rank].player;
+
+      // Podium block
+      const sideMat = new THREE.MeshStandardMaterial({ color: slot.bg, roughness: 0.35, metalness: 0.3 });
+      const frontMat = new THREE.MeshStandardMaterial({
+        map: createPodiumNumberTexture(String(slot.rank + 1), slot.bg, slot.txt),
+        roughness: 0.35,
+        metalness: 0.2
+      });
+      const block = new THREE.Mesh(
+        new THREE.BoxGeometry(2.65, slot.h, 2.65),
+        [sideMat, sideMat, sideMat, sideMat, frontMat, sideMat]
+      );
+      block.position.set(slot.x, slot.h / 2, 0);
+      scene.add(block);
+
+      // Customized 3D Car standing proudly on the podium!
+      const tex = new THREE.CanvasTexture(p.paintCanvas);
+      tex.needsUpdate = true;
+      const { root } = buildCarMesh(CAR_SAMPLES[p.carIndex].id, tex, false);
+      root.scale.setScalar(0.58);
+      root.position.set(slot.x, slot.h + 0.04, 0);
+      root.rotation.y = slot.rank === 0 ? -0.45 : (slot.rank === 1 ? -0.7 : 0.7);
+      scene.add(root);
+      podiumCars.push({ root, speed: slot.rank === 0 ? 0.015 : 0.008 });
+
+      // Floating Nameplate above car
+      const nameTag = createNameSprite(`${slot.medal} ${p.name}`, p.color);
+      nameTag.scale.set(2.8, 0.84, 1);
+      nameTag.position.set(slot.x, slot.h + 2.05, 0);
+      scene.add(nameTag);
+    });
+
+    const tick = () => {
+      winnerRAF = requestAnimationFrame(tick);
+      podiumCars.forEach((c) => { c.root.rotation.y += c.speed; });
+      renderer.render(scene, cam);
+    };
+    tick();
+  }
+
+  function disposeWinnerCanvas() {
+    if (winnerRAF) cancelAnimationFrame(winnerRAF);
+    winnerRAF = null;
+    if (winnerRenderer) {
+      winnerRenderer.dispose();
+      winnerRenderer = null;
+    }
+  }
+
+  function stopWinnerScene() {
+    disposeWinnerCanvas();
+    if (confettiTimer) { clearInterval(confettiTimer); confettiTimer = null; }
+    document.getElementById('screen-winner').classList.remove('active');
+  }
+
+  // =========================================================================
+  // 12. EVENT LISTENERS & INITIALIZATION
+  // =========================================================================
+  function bindEvents() {
+    // Mute button
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      sound.init();
+      sound.setMuted(!state.muted);
+      document.getElementById('mute-icon').textContent = state.muted ? '🔇' : '🔊';
+      document.getElementById('mute-label').textContent = state.muted ? '음소거' : '소리 켜짐';
+    });
+
+    // Intro buttons
+    document.getElementById('btn-intro-sound').addEventListener('click', () => {
+      sound.init();
+      sound.playEngineRev();
+      setTimeout(() => sound.playZoomWhoosh(), 650);
+      sound.startBGM('intro');
+      showToast('🔊 부릉부릉! 신나는 레이싱 음악 시작!');
+    });
+
+    document.getElementById('btn-game-start').addEventListener('click', () => {
+      sound.init();
+      sound.playEngineRev();
+      sound.startBGM('intro');
+      switchScreen('players');
+    });
+
+    // Player setup buttons
+    document.getElementById('btn-back-intro').addEventListener('click', () => {
+      sound.playClick();
+      switchScreen('intro');
+    });
+
+    document.getElementById('btn-go-select').addEventListener('click', () => {
+      sound.playClick();
+      ensurePlayersArray();
+      state.currentPlayerIdx = 0;
+      switchScreen('select');
+    });
+
+    // Carousel buttons
+    document.getElementById('btn-carousel-prev').addEventListener('click', () => {
+      sound.playClick();
+      state.carouselIndex = (state.carouselIndex - 1 + CAR_SAMPLES.length) % CAR_SAMPLES.length;
+      updateCarouselPositions();
+    });
+
+    document.getElementById('btn-carousel-next').addEventListener('click', () => {
+      sound.playClick();
+      state.carouselIndex = (state.carouselIndex + 1) % CAR_SAMPLES.length;
+      updateCarouselPositions();
+    });
+
+    document.getElementById('btn-select-back').addEventListener('click', () => {
+      sound.playClick();
+      if (state.currentPlayerIdx > 0) {
+        state.currentPlayerIdx--;
+        renderCarouselScreen();
+      } else {
+        switchScreen('players');
+      }
+    });
+
+    document.getElementById('btn-confirm-car').addEventListener('click', () => {
+      sound.playPop();
+      const p = state.players[state.currentPlayerIdx];
+      p.carIndex = state.carouselIndex;
+      // Reset blank canvas for this player's newly chosen car
+      p.paintCanvas = createBlankPaintCanvas();
+      p.undoStack = [];
+      switchScreen('studio');
+    });
+
+    // Studio buttons
+    document.getElementById('btn-studio-undo').addEventListener('click', () => {
+      const p = state.players[state.currentPlayerIdx];
+      if (p.undoStack.length > 0) {
+        sound.playClick();
+        const prev = p.undoStack.pop();
+        p.paintCanvas.getContext('2d').putImageData(prev, 0, 0);
+        if (studioTexture) studioTexture.needsUpdate = true;
+      } else {
+        showToast('더 이상 되돌릴 내용이 없어요!');
+      }
+    });
+
+    document.getElementById('btn-studio-clear').addEventListener('click', () => {
+      sound.playClick();
+      pushUndoSnapshot();
+      const p = state.players[state.currentPlayerIdx];
+      const ctx = p.paintCanvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 512, 512);
+      if (studioTexture) studioTexture.needsUpdate = true;
+      showToast('✨ 깨끗한 백지 상태로 초기화했어요!');
+    });
+
+    document.getElementById('btn-studio-done').addEventListener('click', () => {
+      sound.playPop();
+      if (state.currentPlayerIdx < state.players.length - 1) {
+        state.currentPlayerIdx++;
+        showToast(`🎉 다음은 ${state.players[state.currentPlayerIdx].name} 차례!`);
+        switchScreen('select');
+      } else {
+        state.focusPlayerId = null;
+        state.cameraMode = 'dynamic';
+        syncCameraButtons();
+        switchScreen('race');
+      }
+    });
+
+    // Race camera buttons
+    document.querySelectorAll('.cam-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sound.playClick();
+        state.cameraMode = btn.dataset.cam;
+        if (state.cameraMode !== 'leader') state.focusPlayerId = null;
+        syncCameraButtons();
+      });
+    });
+
+    // Replay exit button (back to podium)
+    document.getElementById('btn-exit-replay').addEventListener('click', () => {
+      sound.playClick();
+      stopRaceScene();
+      sound.stopBGM();
+      if (lastRaceReplay && lastRaceReplay.finalOrder) {
+        showWinnerScreen(lastRaceReplay.finalOrder);
+      }
+    });
+
+    // Winner / Podium buttons
+    document.getElementById('btn-replay-race').addEventListener('click', () => {
+      if (!lastRaceReplay) return;
+      sound.playClick();
+      stopWinnerScene();
+      state.focusPlayerId = null;
+      state.cameraMode = 'dynamic';
+      syncCameraButtons();
+      document.querySelectorAll('.screen').forEach((el) => el.classList.remove('active'));
+      document.getElementById('screen-race').classList.add('active');
+      state.screen = 'race';
+      startRace(lastRaceReplay);
+    });
+
+    document.getElementById('btn-race-again').addEventListener('click', () => {
+      sound.playEngineRev();
+      stopWinnerScene();
+      state.focusPlayerId = null;
+      state.cameraMode = 'dynamic';
+      syncCameraButtons();
+      switchScreen('race');
+    });
+
+    document.getElementById('btn-new-game').addEventListener('click', () => {
+      sound.playClick();
+      stopWinnerScene();
+      state.players = [];
+      sound.startBGM('intro');
+      switchScreen('players');
+    });
+  }
+
+  window.addEventListener('load', () => {
+    generateCarThumbnails();
+    initStudioToolUI();
+    bindEvents();
+    startIntroScene();
+  });
+})();
+</script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
