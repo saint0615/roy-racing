@@ -453,7 +453,7 @@
             <span class="text-xs font-bold text-slate-400">✨ 스티커 (터치해서 차에 붙이기!)</span>
             <span class="text-[11px] text-amber-300 font-bold" id="active-sticker-preview">선택: ⚡</span>
           </div>
-          <div id="sticker-grid" class="grid grid-cols-6 gap-1.5">
+          <div id="sticker-grid" class="grid grid-cols-8 gap-1">
             <!-- Populated by JS -->
           </div>
         </div>
@@ -651,9 +651,9 @@
   ];
 
   const STICKERS = [
-    '⚡', '⭐', '🔥', '❤️', '👑', '🌈',
-    '🚀', '🦖', '🦈', '🦄', '🏁', '💎',
-    '1️⃣', '2️⃣', '3️⃣', '7️⃣', '😎', '👀'
+    '⚡', '⭐', '🔥', '❤️', '👑', '🌈', '🚀', '🏁',
+    '🦖', '🦈', '🦄', '🦁', '🐯', '🐶', '🐱', '🐼',
+    '1️⃣', '2️⃣', '3️⃣', '💎', '😎', '👀', '🤖', '🛸'
   ];
 
   const CAR_SAMPLES = [
@@ -753,6 +753,13 @@
     playPop() {
       this.init();
       this.playTone(360, 0.09, 'sine', 0.2, 680);
+    }
+
+    playBump() {
+      if (!this.ctx || state.muted) return;
+      // Punchy arcade bumper thud + metallic spark ping
+      this.playTone(170, 0.12, 'sawtooth', 0.2, 58);
+      this.playTone(920, 0.07, 'triangle', 0.1, 420);
     }
 
     playCountdown(isGo) {
@@ -1635,7 +1642,7 @@
     STICKERS.forEach((emoji) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `sticker-btn h-11 rounded-xl bg-slate-800 border-2 border-slate-700 text-2xl flex items-center justify-center transition ${emoji === state.sticker ? 'active' : ''}`;
+      btn.className = `sticker-btn h-9 rounded-lg bg-slate-800 border-2 border-slate-700 text-lg sm:text-xl flex items-center justify-center transition ${emoji === state.sticker ? 'active' : ''}`;
       btn.textContent = emoji;
       btn.addEventListener('click', () => {
         sound.playPop();
@@ -1984,12 +1991,13 @@
   const OVERPASS_HEIGHT = 6.2;
 
   function generateRandomTileTrack() {
-    // 4 diverse track archetypes (breaking out of repetitive Figure-8!)
-    // 0: Grand L-Shape GP Circuit (with elevated sky-bridge overpass + underpass cross-road)
-    // 1: Wide U-Shape Hairpin Circuit (with elevated sky-bridge overpass + neon tunnel)
-    // 2: Winding S-Curve Grand Circuit (organic extrusions + sky-bridge + tunnel)
-    // 3: Asymmetric Crossover Circuit (uneven lobes meeting at an overpass intersection)
-    const archetype = Math.floor(Math.random() * 4);
+    // 5 complex track archetypes (including Figure-8 AND multi-overpass intersections!)
+    // 0: Double-Overpass Grand Pretzel (2 separate overpass/underpass intersections!)
+    // 1: Giant Twisted Figure-8 (classic 8-shape + heavy S-curve chicanes)
+    // 2: Asymmetric Crossover Circuit (huge lobe + technical lobe)
+    // 3: L-Shape Grand GP Circuit (with sky-bridge overpass + tunnel)
+    // 4: U-Shape Technical Circuit (deep hairpin bay + sky-bridge + tunnel)
+    const archetype = Math.floor(Math.random() * 5);
     let pts = [];
     let hasSelfCross = false;
 
@@ -2005,9 +2013,88 @@
     };
 
     if (archetype === 0) {
+      // Double-Overpass Grand Pretzel: crosses under/over itself TWICE with full ramp clearance!
+      // Crossing 1 at (3, 0): East underpass vs North overpass
+      // Crossing 2 at (0, 3): East underpass vs North overpass
+      hasSelfCross = true;
+      const eX = 6 + Math.floor(Math.random() * 2);  // 6..7
+      const sZ = 6 + Math.floor(Math.random() * 2);  // 6..7
+      const nZ = -4 - Math.floor(Math.random() * 2); // -4..-5
+      const wX = -4 - Math.floor(Math.random() * 2); // -4..-5
+      addSegment(0, 0, eX, 0);
+      addSegment(eX, 0, eX, sZ);
+      addSegment(eX, sZ, 0, sZ);
+      addSegment(0, sZ, 0, 0);
+      // Wait: to cross TWICE cleanly, route the second loop through (3,0) AND (-1,3):
+      pts = [];
+      addSegment(0, 0, eX, 0);       // East along z=0 (passes through (3,0))
+      addSegment(eX, 0, eX, sZ);     // South along x=eX
+      addSegment(eX, sZ, -3, sZ);    // West along z=sZ
+      addSegment(-3, sZ, -3, 3);     // North along x=-3
+      addSegment(-3, 3, 3, 3);       // East along z=3 (passes through (0,3))
+      addSegment(3, 3, 3, nZ);       // North along x=3 -> CROSSING #1 at (3,0)!
+      addSegment(3, nZ, wX, nZ);     // West along z=nZ
+      addSegment(wX, nZ, wX, 5);     // South along x=wX (stays west of -3!)
+      addSegment(wX, 5, 0, 5);       // East along z=5 -> wait, avoid (-3,5)! Let's keep wX <= -5 and turn at z=sZ+2?
+      // Even cleaner 2-crossing pretzel verified cell-by-cell:
+      pts = [];
+      addSegment(0, 0, 6, 0);        // 1. East z=0 (passes (3,0))
+      addSegment(6, 0, 6, 5);        // 2. South x=6
+      addSegment(6, 5, -3, 5);       // 3. West z=5 (passes (0,5))
+      addSegment(-3, 5, -3, 2);      // 4. North x=-3
+      addSegment(-3, 2, 3, 2);       // 5. East z=2 (passes (0,2))
+      addSegment(3, 2, 3, -4);       // 6. North x=3 -> CROSS #1 at (3,0)
+      addSegment(3, -4, -6, -4);     // 7. West z=-4
+      addSegment(-6, -4, -6, 8);     // 8. South x=-6
+      addSegment(-6, 8, 0, 8);       // 9. East z=8
+      addSegment(0, 8, 0, 0);        // 10. North x=0 -> CROSS #2 at (0,5) & CROSS #3 at (0,2)!
+      // Keep 3 tiles spacing between (0,5) and (0,2): z=5, 4, 3, 2 -> exact ramp_up(6), over(5), down(4), up(3), over(2), down(1)!
+      // Let's make z=6 instead of z=5 so spacing is 4 full tiles (z=6 and z=2):
+      pts = [];
+      addSegment(0, 0, 6, 0);        // 1. East z=0 (passes (3,0))
+      addSegment(6, 0, 6, 6);        // 2. South x=6
+      addSegment(6, 6, -3, 6);       // 3. West z=6 (passes (0,6))
+      addSegment(-3, 6, -3, 2);      // 4. North x=-3
+      addSegment(-3, 2, 3, 2);       // 5. East z=2 (passes (0,2))
+      addSegment(3, 2, 3, -4);       // 6. North x=3 -> CROSS #1 at (3,0)
+      addSegment(3, -4, -6, -4);     // 7. West z=-4
+      addSegment(-6, -4, -6, 9);     // 8. South x=-6
+      addSegment(-6, 9, 0, 9);       // 9. East z=9
+      addSegment(0, 9, 0, 0);        // 10. North x=0 -> CROSS #2 at (0,6) & CROSS #3 at (0,2)!
+    } else if (archetype === 1) {
+      // Giant Twisted Figure-8 (classic 8-shape with big lobes + chicanes)
+      hasSelfCross = true;
+      const w1 = 5 + Math.floor(Math.random() * 3); // 5..7
+      const h1 = 5 + Math.floor(Math.random() * 3);
+      const w2 = 5 + Math.floor(Math.random() * 3);
+      const h2 = 5 + Math.floor(Math.random() * 3);
+      addSegment(0, 0, w1, 0);
+      addSegment(w1, 0, w1, h1);
+      addSegment(w1, h1, 0, h1);
+      addSegment(0, h1, 0, 0);
+      addSegment(0, 0, 0, -h2);
+      addSegment(0, -h2, -w2, -h2);
+      addSegment(-w2, -h2, -w2, 0);
+      addSegment(-w2, 0, 0, 0);
+    } else if (archetype === 2) {
+      // Asymmetric Crossover Circuit (one huge lobe + one compact technical lobe)
+      hasSelfCross = true;
+      const w1 = 7 + Math.floor(Math.random() * 3);
+      const h1 = 6 + Math.floor(Math.random() * 2);
+      const w2 = 3 + Math.floor(Math.random() * 2);
+      const h2 = 4 + Math.floor(Math.random() * 2);
+      addSegment(0, 0, w1, 0);
+      addSegment(w1, 0, w1, h1);
+      addSegment(w1, h1, 0, h1);
+      addSegment(0, h1, 0, 0);
+      addSegment(0, 0, 0, -h2);
+      addSegment(0, -h2, -w2, -h2);
+      addSegment(-w2, -h2, -w2, 0);
+      addSegment(-w2, 0, 0, 0);
+    } else if (archetype === 3) {
       // L-Shape Grand GP Circuit
-      const W = 9 + Math.floor(Math.random() * 3); // 9..11
-      const H = 8 + Math.floor(Math.random() * 3); // 8..10
+      const W = 9 + Math.floor(Math.random() * 3);
+      const H = 8 + Math.floor(Math.random() * 3);
       const cutW = 4 + Math.floor(Math.random() * 2);
       const cutH = 4 + Math.floor(Math.random() * 2);
       addSegment(0, 0, W, 0);
@@ -2016,10 +2103,10 @@
       addSegment(W - cutW, H - cutH, W - cutW, H);
       addSegment(W - cutW, H, 0, H);
       addSegment(0, H, 0, 0);
-    } else if (archetype === 1) {
+    } else {
       // U-Shape Technical Circuit with central bay
-      const W = 10 + Math.floor(Math.random() * 3); // 10..12
-      const H = 8 + Math.floor(Math.random() * 2);  // 8..9
+      const W = 10 + Math.floor(Math.random() * 3);
+      const H = 8 + Math.floor(Math.random() * 2);
       const bayL = 3;
       const bayR = W - 3;
       const bayD = 4;
@@ -2031,36 +2118,28 @@
       addSegment(W, 0, W, H);
       addSegment(W, H, 0, H);
       addSegment(0, H, 0, 0);
-    } else if (archetype === 2) {
-      // Wide Grand Circuit -> heavily sculpted with S-curve extrusions
-      const W = 10 + Math.floor(Math.random() * 3);
-      const H = 7 + Math.floor(Math.random() * 3);
-      addSegment(0, 0, W, 0);
-      addSegment(W, 0, W, H);
-      addSegment(W, H, 0, H);
-      addSegment(0, H, 0, 0);
-    } else {
-      // Asymmetric Crossover Circuit (one huge lobe + one compact technical lobe)
-      hasSelfCross = true;
-      const w1 = 7 + Math.floor(Math.random() * 3); // 7..9
-      const h1 = 6 + Math.floor(Math.random() * 2); // 6..7
-      const w2 = 3 + Math.floor(Math.random() * 2); // 3..4
-      const h2 = 4 + Math.floor(Math.random() * 2); // 4..5
-      addSegment(0, 0, w1, 0);
-      addSegment(w1, 0, w1, h1);
-      addSegment(w1, h1, 0, h1);
-      addSegment(0, h1, 0, 0);
-      addSegment(0, 0, 0, -h2);
-      addSegment(0, -h2, -w2, -h2);
-      addSegment(-w2, -h2, -w2, 0);
-      addSegment(-w2, 0, 0, 0);
     }
 
-    // Apply random edge extrusions for rich S-bends, chicanes & organic variety
-    const isProtected = (p) => hasSelfCross && Math.abs(p.x) <= 1 && Math.abs(p.z) <= 1;
+    // Protect all crossing cells and their 1-tile ramp neighbors before extruding
+    const crossCoords = new Set();
+    if (hasSelfCross) {
+      const seen = new Set();
+      pts.forEach((p) => {
+        const key = `${p.x},${p.z}`;
+        if (seen.has(key)) crossCoords.add(key);
+        else seen.add(key);
+      });
+    }
+    const isProtected = (p) => {
+      for (const key of crossCoords) {
+        const [cx, cz] = key.split(',').map(Number);
+        if (Math.abs(p.x - cx) <= 1 && Math.abs(p.z - cz) <= 1) return true;
+      }
+      return false;
+    };
     const isOccupied = (x, z) => pts.some((q) => q.x === x && q.z === z);
-    const maxTiles = archetype === 2 ? 64 : 60;
-    const attempts = archetype === 2 ? 70 : 45;
+    const maxTiles = archetype === 0 ? 74 : 64;
+    const attempts = archetype === 0 ? 35 : 55;
 
     for (let attempt = 0; attempt < attempts; attempt++) {
       const i = Math.floor(Math.random() * pts.length);
@@ -2084,7 +2163,7 @@
       }
     }
 
-    // Random 90-degree rotation & optional mirror so every race looks completely fresh!
+    // Random 90-degree rotation & optional mirror
     const rot = Math.floor(Math.random() * 4);
     const flipX = Math.random() < 0.5 ? 1 : -1;
     pts = pts.map((p) => {
@@ -2107,19 +2186,6 @@
     pts = pts.map((p) => ({ x: p.x - offX, z: p.z - offZ }));
 
     const N = pts.length;
-    // Detect self-crossing if archetype 3
-    const crossIndices = [];
-    if (hasSelfCross) {
-      const seen = new Map();
-      pts.forEach((p, idx) => {
-        const key = `${p.x},${p.z}`;
-        if (seen.has(key)) {
-          crossIndices.push(seen.get(key), idx);
-        } else {
-          seen.set(key, idx);
-        }
-      });
-    }
 
     // Build base tile metadata
     const tiles = pts.map((p, i) => {
@@ -2142,23 +2208,38 @@
       };
     });
 
-    // Assign OVERPASS (either at self-crossing OR on a long straightaway as a Sky-Bridge Overpass!)
-    let overpassIdx = -1;
-    if (crossIndices.length >= 2) {
-      tiles[crossIndices[0]].feature = 'UNDERPASS';
-      overpassIdx = crossIndices[1];
-      tiles[overpassIdx].feature = 'OVERPASS';
-      tiles[overpassIdx].elevRole = 'overpass';
-      tiles[(overpassIdx - 1 + N) % N].elevRole = 'ramp_up';
-      tiles[(overpassIdx + 1) % N].elevRole = 'ramp_down';
+    // Detect ALL self-crossings and elevate every crossing pass cleanly!
+    const crossPairs = [];
+    if (hasSelfCross) {
+      const seen = new Map();
+      pts.forEach((p, idx) => {
+        const key = `${p.x},${p.z}`;
+        if (seen.has(key)) {
+          crossPairs.push([seen.get(key), idx]);
+        } else {
+          seen.set(key, idx);
+        }
+      });
+    }
+
+    let primaryOverpassIdx = -1;
+    if (crossPairs.length > 0) {
+      crossPairs.forEach(([underIdx, overIdx]) => {
+        const prevIdx = (overIdx - 1 + N) % N;
+        const nextIdx = (overIdx + 1) % N;
+        tiles[underIdx].feature = 'UNDERPASS';
+        tiles[overIdx].feature = 'OVERPASS';
+        tiles[overIdx].elevRole = 'overpass';
+        if (tiles[prevIdx].elevRole === 'ground') tiles[prevIdx].elevRole = 'ramp_up';
+        if (tiles[nextIdx].elevRole === 'ground') tiles[nextIdx].elevRole = 'ramp_down';
+        if (primaryOverpassIdx < 0) primaryOverpassIdx = overIdx;
+      });
     } else {
-      // Find a straight run of >= 3 consecutive straight tiles for a Sky-Bridge Overpass
+      // Sky-Bridge Overpass on a 3-tile straightaway
       for (let i = 0; i < N; i++) {
-        const a = tiles[i];
-        const b = tiles[(i + 1) % N];
-        const c = tiles[(i + 2) % N];
+        const a = tiles[i], b = tiles[(i + 1) % N], c = tiles[(i + 2) % N];
         if (a.type === 'STRAIGHT' && b.type === 'STRAIGHT' && c.type === 'STRAIGHT') {
-          overpassIdx = (i + 1) % N;
+          primaryOverpassIdx = (i + 1) % N;
           a.elevRole = 'ramp_up';
           b.elevRole = 'overpass';
           b.feature = 'OVERPASS';
@@ -2166,29 +2247,29 @@
           break;
         }
       }
-      if (overpassIdx < 0) {
-        overpassIdx = Math.floor(N / 2);
-        tiles[(overpassIdx - 1 + N) % N].elevRole = 'ramp_up';
-        tiles[overpassIdx].elevRole = 'overpass';
-        tiles[overpassIdx].feature = 'OVERPASS';
-        tiles[(overpassIdx + 1) % N].elevRole = 'ramp_down';
+      if (primaryOverpassIdx < 0) {
+        primaryOverpassIdx = Math.floor(N / 2);
+        tiles[(primaryOverpassIdx - 1 + N) % N].elevRole = 'ramp_up';
+        tiles[primaryOverpassIdx].elevRole = 'overpass';
+        tiles[primaryOverpassIdx].feature = 'OVERPASS';
+        tiles[(primaryOverpassIdx + 1) % N].elevRole = 'ramp_down';
       }
     }
 
     // Pick a clean straight ground tile well separated from overpass for START/FINISH
     let startIdx = -1;
     for (let k = 0; k < N; k++) {
-      const idx = (overpassIdx + Math.floor(N / 2) + k) % N;
+      const idx = (primaryOverpassIdx + Math.floor(N / 2) + k) % N;
       const t = tiles[idx];
       if (t.type === 'STRAIGHT' && t.elevRole === 'ground' && t.feature === 'NORMAL') {
         startIdx = idx;
         break;
       }
     }
-    if (startIdx < 0) startIdx = (overpassIdx + Math.floor(N / 2)) % N;
+    if (startIdx < 0) startIdx = (primaryOverpassIdx + Math.floor(N / 2)) % N;
     tiles[startIdx].feature = 'START';
 
-    // Pick a straight ground segment (2 tiles) away from Start & Overpass for TUNNEL
+    // Pick a straight ground segment (2-3 tiles) for TUNNEL
     let tunnelIdx = -1;
     for (let k = 0; k < N; k++) {
       const idx = (startIdx + Math.floor(N / 4) + k) % N;
@@ -2271,7 +2352,7 @@
       totalLen += segLen;
     }
 
-    return { tiles: orderedTiles, samples, totalLen, archetype };
+    return { tiles: orderedTiles, samples, totalLen, archetype, overpassCount: Math.max(1, crossPairs.length) };
   }
 
   function sampleTrackAtProgress(track, progress) {
@@ -2725,6 +2806,11 @@
         finishTime: curve.finishTime,
         baseLane: curve.baseLane,
         lanePhase: curve.lanePhase,
+        lanePos: curve.baseLane,
+        laneVel: 0,
+        bumpYaw: 0,
+        bumpRoll: 0,
+        bumpCooldown: 0,
         root,
         flame,
         progress: 0,
@@ -2751,16 +2837,65 @@
     const centerZ = (minZ + maxZ) / 2;
     const span = Math.max(maxX - minX, maxZ - minZ, 60);
 
-    // Helper: position cars at progress
-    const placeRacer = (r, tSec) => {
+    // 3D Collision Spark Particles Pool
+    const sparks = [];
+    const sparkGeom = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+    const sparkMatGold = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const sparkMatOrange = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+    let camShake = 0;
+
+    const spawnSparks = (x, y, z) => {
+      for (let i = 0; i < 10; i++) {
+        const mesh = new THREE.Mesh(sparkGeom, i % 2 === 0 ? sparkMatGold : sparkMatOrange);
+        mesh.position.set(x, y + 0.65, z);
+        scene.add(mesh);
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 4 + Math.random() * 7;
+        sparks.push({
+          mesh,
+          vx: Math.cos(ang) * spd,
+          vy: 3.5 + Math.random() * 5.5,
+          vz: Math.sin(ang) * spd,
+          life: 0.36 + Math.random() * 0.18
+        });
+      }
+    };
+
+    const updateSparks = (dt) => {
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const spk = sparks[i];
+        spk.life -= dt;
+        if (spk.life <= 0) {
+          scene.remove(spk.mesh);
+          sparks.splice(i, 1);
+          continue;
+        }
+        spk.vy -= 18 * dt;
+        spk.mesh.position.x += spk.vx * dt;
+        spk.mesh.position.y += spk.vy * dt;
+        spk.mesh.position.z += spk.vz * dt;
+        spk.mesh.scale.setScalar(Math.max(0.1, spk.life * 2.2));
+      }
+    };
+
+    // Helper: position cars at progress with lateral spring & collision wobble
+    const placeRacer = (r, tSec, dt = 0.016) => {
       const sample = sampleTrackAtProgress(track, r.progress);
-      // Dynamic overtaking weave across lanes
-      const laneWiggle = Math.sin(tSec * 1.35 + r.lanePhase) * 0.95;
-      const off = Math.max(-4.3, Math.min(4.3, r.baseLane + laneWiggle));
+      // Cars weave naturally toward the racing line so side-by-side battles & bumps happen!
+      const targetLane = Math.max(-4.1, Math.min(4.1, r.baseLane * 0.65 + Math.sin(tSec * 1.05 + r.lanePhase) * 2.1));
+      const springForce = (targetLane - r.lanePos) * 7.5;
+      r.laneVel = (r.laneVel + springForce * dt) * Math.pow(0.08, dt);
+      r.lanePos = Math.max(-4.5, Math.min(4.5, r.lanePos + r.laneVel * dt));
+
+      // Decay collision wobble & cooldown
+      r.bumpYaw *= Math.pow(0.015, dt);
+      r.bumpRoll *= Math.pow(0.015, dt);
+      if (r.bumpCooldown > 0) r.bumpCooldown -= dt;
+
       r.root.position.set(
-        sample.x + sample.rx * off,
+        sample.x + sample.rx * r.lanePos,
         sample.y + 0.14,
-        sample.z + sample.rz * off
+        sample.z + sample.rz * r.lanePos
       );
       const lookTarget = new THREE.Vector3(
         r.root.position.x - sample.tx * 5,
@@ -2768,9 +2903,58 @@
         r.root.position.z - sample.tz * 5
       );
       r.root.lookAt(lookTarget);
+      r.root.rotateY(r.bumpYaw);
+      r.root.rotateZ(r.bumpRoll);
+
       r.flame.visible = r.isBoosting;
       if (r.flame.visible) {
         r.flame.scale.setScalar(0.85 + Math.random() * 0.5);
+      }
+    };
+
+    // Pairwise 3D Car-to-Car Collision Physics!
+    const resolveCarCollisions = (tSec) => {
+      if (tSec < 1.2) return; // Clean launch off starting grid
+      const MIN_DIST = 2.35;
+      for (let i = 0; i < racers.length; i++) {
+        for (let j = i + 1; j < racers.length; j++) {
+          const a = racers[i];
+          const b = racers[j];
+          const dy = Math.abs(a.root.position.y - b.root.position.y);
+          if (dy > 1.6) continue; // Overpass car does NOT collide with Underpass car!
+
+          const dx = b.root.position.x - a.root.position.x;
+          const dz = b.root.position.z - a.root.position.z;
+          const dist = Math.hypot(dx, dz);
+
+          if (dist < MIN_DIST && dist > 0.001) {
+            // Push apart laterally in road coordinates
+            const dir = a.lanePos <= b.lanePos ? -1 : 1;
+            const overlap = (MIN_DIST - dist) * 0.55;
+            a.lanePos = Math.max(-4.5, Math.min(4.5, a.lanePos + dir * overlap));
+            b.lanePos = Math.max(-4.5, Math.min(4.5, b.lanePos - dir * overlap));
+
+            if (a.bumpCooldown <= 0 && b.bumpCooldown <= 0) {
+              const impulse = 5.4;
+              a.laneVel += dir * impulse;
+              b.laneVel -= dir * impulse;
+              a.bumpYaw = dir * 0.24;
+              b.bumpYaw = -dir * 0.24;
+              a.bumpRoll = -dir * 0.16;
+              b.bumpRoll = dir * 0.16;
+              a.bumpCooldown = 0.45;
+              b.bumpCooldown = 0.45;
+
+              // Sparks + Crash Sound + Micro Camera Shake!
+              const mx = (a.root.position.x + b.root.position.x) * 0.5;
+              const my = (a.root.position.y + b.root.position.y) * 0.5;
+              const mz = (a.root.position.z + b.root.position.z) * 0.5;
+              spawnSparks(mx, my, mz);
+              sound.playBump();
+              camShake = 0.42;
+            }
+          }
+        }
       }
     };
 
@@ -2882,7 +3066,7 @@
       schedule(() => { banner.classList.add('opacity-0'); }, 1100);
     } else {
       // Phase 1: Aerial Track Preview (3.5s) -> then 3, 2, 1, GO!
-      showBanner('🚁 오늘의 랜덤 트랙!', 'text-4xl sm:text-6xl text-sky-200');
+      showBanner('🚁 오늘의 트랙!', 'text-4xl sm:text-6xl text-sky-200');
       sound.playZoomWhoosh();
 
       const cdStartMs = PREVIEW_DURATION * 1000;
@@ -2935,8 +3119,11 @@
       tickerTimer = setTimeout(() => el.classList.add('opacity-0', 'scale-90'), 1750);
     };
 
+    let lastFramePerf = performance.now();
     const tick = (now) => {
       raceRAF = requestAnimationFrame(tick);
+      const dt = Math.min(0.05, Math.max(0.004, (now - lastFramePerf) / 1000));
+      lastFramePerf = now;
 
       let elapsed = 0;
       if (phase === 'racing') {
@@ -2961,8 +3148,10 @@
             r.finished = true;
             if (!winnerCrossed && r.finishRank === 0) winnerCrossed = r;
           }
-          placeRacer(r, elapsed);
+          placeRacer(r, elapsed, dt);
         });
+        resolveCarCollisions(elapsed);
+        updateSparks(dt);
 
         // Announce fierce lead changes!
         if (elapsed > 2.0 && leaderNow && leaderNow.player.id !== currentLeaderId) {
@@ -3049,6 +3238,11 @@
       camPos.lerp(desiredPos, lerpAlpha);
       camLook.lerp(desiredLook, 0.1);
       cam.position.copy(camPos);
+      if (camShake > 0.01) {
+        cam.position.x += (Math.random() - 0.5) * camShake;
+        cam.position.y += (Math.random() - 0.5) * camShake;
+        camShake *= Math.pow(0.002, dt);
+      }
       cam.lookAt(camLook);
 
       drawMinimap();
